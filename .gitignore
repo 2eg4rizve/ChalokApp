@@ -1,0 +1,35 @@
+# Secrets
+**/.env
+**/.env.*
+!**/.env.example
+
+# Node / Prisma runtime output
+**/node_modules/
+**/generated/prisma/
+**/dist/
+**/uploads/
+.pnpm-store/
+.tools/
+
+# Flutter
+**/.dart_tool/
+**/.packages
+**/.pub/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/android/.gradle/
+**/android/local.properties
+**/ios/Pods/
+**/macos/Pods/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Local publishing workspace
+.publish/
+

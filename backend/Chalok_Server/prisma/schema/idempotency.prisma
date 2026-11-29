@@ -1,0 +1,17 @@
+model IdempotencyRecord {
+    id         String    @id @default(cuid())
+    key        String
+    userId     String
+    method     String
+    path       String
+    state      String    @default("PENDING")
+    statusCode Int?
+    response   Json?
+    createdAt  DateTime  @default(now())
+    expiresAt  DateTime
+
+    @@unique([key, userId])
+    @@index([expiresAt])
+    @@map("idempotency_records")
+}
+

@@ -1,0 +1,96 @@
+model User {
+    id            String    @id
+    name          String
+    nameBn        String?
+    email         String?
+    emailVerified Boolean   @default(false)
+    image         String?
+    createdAt     DateTime  @default(now())
+    updatedAt     DateTime  @updatedAt
+    sessions      Session[]
+    accounts      Account[]
+
+    role   UserRole @default(USER)
+    phone  String?  @unique
+    status String?  @default("ACTIVE")
+
+    // Garage scope used by owner/manager/driver sessions.
+    garageId String?
+    garage   Garage? @relation("UserAssignedGarage", fields: [garageId], references: [id], onDelete: SetNull)
+
+    enteredVehicleTypes VehicleType[]     @relation("VehicleTypeEnterBy")
+    updatedVehicleTypes VehicleType[]     @relation("VehicleTypeUpdatedBy")
+    enteredGarages      Garage[]          @relation("GarageEnterBy")
+    updatedGarages      Garage[]          @relation("GarageUpdatedBy")
+    enteredDrivers      Driver[]          @relation("DriverEnterBy")
+    updatedDrivers      Driver[]          @relation("DriverUpdatedBy")
+    uploadedAttachments Attachment[]      @relation("AttachmentUploadedBy")
+    movementsOut        VehicleMovement[] @relation("MovementOutBy")
+    movementsIn         VehicleMovement[] @relation("MovementInBy")
+    movementsUpdated    VehicleMovement[] @relation("MovementUpdatedBy")
+    menuAccess          UserMenuAccess[]
+    permissionAccess    UserPermission[]
+    notifications       Notification[]
+
+    @@index([garageId])
+
+    @@unique([email])
+    @@map("user")
+}
+
+enum UserRole {
+    USER
+    ADMIN
+    MANAGER
+    SUPER_ADMIN
+    DRIVER
+    GARAGE_WONER
+}
+
+model Session {
+    id        String   @id
+    expiresAt DateTime
+    token     String
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+    ipAddress String?
+    userAgent String?
+    userId    String
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+    @@unique([token])
+    @@index([userId])
+    @@map("session")
+}
+
+model Account {
+    id                    String    @id
+    accountId             String
+    providerId            String
+    userId                String
+    user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    accessToken           String?
+    refreshToken          String?
+    idToken               String?
+    accessTokenExpiresAt  DateTime?
+    refreshTokenExpiresAt DateTime?
+    scope                 String?
+    password              String?
+    createdAt             DateTime  @default(now())
+    updatedAt             DateTime  @updatedAt
+
+    @@index([userId])
+    @@map("account")
+}
+
+model Verification {
+    id         String   @id
+    identifier String
+    value      String
+    expiresAt  DateTime
+    createdAt  DateTime @default(now())
+    updatedAt  DateTime @updatedAt
+
+    @@index([identifier])
+    @@map("verification")
+}

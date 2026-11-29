@@ -1,0 +1,36 @@
+enum VehicleStatus {
+    RUNNING
+    IDLE
+    MAINTENANCE
+    OUT_OF_SERVICE
+}
+
+model VehicleType {
+    id        String        @id @default(uuid())
+    nameBn    String        @db.VarChar(225)
+    nameEn    String        @db.VarChar(225)
+    image     String        @db.Text
+    isActive  Boolean       @default(true)
+    status    VehicleStatus @default(IDLE)
+    sortOrder Int           @default(0)
+
+    enterById   String
+    enterBy     User   @relation("VehicleTypeEnterBy", fields: [enterById], references: [id], onDelete: Restrict)
+    updatedById String
+    updatedBy   User   @relation("VehicleTypeUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+    garageId   String
+    garageInfo Garage @relation("VehicleGarage", fields: [garageId], references: [id], onDelete: Restrict)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+    deletedAt DateTime?
+
+    movements VehicleMovement[] @relation("VehicleMovements")
+
+    @@index([enterById])
+    @@index([updatedById])
+    @@index([status])
+    @@index([deletedAt])
+    @@map("vehicle_types")
+}

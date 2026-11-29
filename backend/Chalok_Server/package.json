@@ -1,0 +1,53 @@
+{
+  "name": "Chalok-Server",
+  "author": {
+    "name": "MD.Kamrul Hasan",
+    "Mobile": "+8801823-855998"
+  },
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "dev": "npx tsx watch src/server.ts",
+    "seed:admin": "npx tsx src/scripts/seedAdmin.ts",
+    "format": "pnpm dlx prisma format",
+    "migrate:deploy": "pnpm dlx prisma migrate deploy",
+    "migrate:reset": "pnpm dlx prisma migrate reset",
+    "studio": "pnpm exec prisma studio",
+    "prisma-devloy": "pnpm prisma migrate deploy && pnpm prisma generate",
+    "db-update": "pnpm exec prisma generate &&pnpm exec prisma validate && pnpm exec prisma db push",
+    "generate": "pnpm exec prisma generate && pnpm dlx @better-auth/cli generate",
+    "prisma:all": "pnpm run generate && pnpm run format",
+    "prisma-generate": "npx prisma generate",
+    "prisma-push": "npx prisma db push",
+    "migrate:dev": "prisma migrate dev"
+  },
+  "keywords": [],
+  "license": "ISC",
+  "packageManager": "pnpm@10.20.0",
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^25.0.3",
+    "@types/nodemailer": "^7.0.4",
+    "@types/pg": "^8.16.0",
+    "pg": "^8.16.3",
+    "prisma": "7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.2.0",
+    "@prisma/client": "7",
+    "better-auth": "^1.4.9",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
+    "multer": "^2.5.0",
+    "nodemailer": "^7.0.12"
+  }
+}
