@@ -191,7 +191,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
     );
     if (proceed != true || !mounted) return;
 
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
     );

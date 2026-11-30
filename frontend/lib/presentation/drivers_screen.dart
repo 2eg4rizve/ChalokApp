@@ -229,7 +229,7 @@ class _DriversScreenState extends State<DriversScreen> {
   }
 
   Future<void> _uploadLicense(Map<String, dynamic> driver) async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
     );
