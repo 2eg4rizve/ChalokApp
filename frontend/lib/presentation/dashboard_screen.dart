@@ -14,25 +14,44 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late Future<dynamic> _future;
+  String? _loadedScope;
+
   @override
-  void initState() { super.initState(); _load(); }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final controller = context.watch<AppController>();
+    final user = controller.user;
+    final scope = '${user?.role}|${controller.selectedGarageId ?? user?.garageId ?? ''}';
+    if (_loadedScope != scope) {
+      _loadedScope = scope;
+      _load();
+    }
+  }
+
   void _load() {
     final controller = context.read<AppController>();
     final user = controller.user;
     final isAdmin = user?.role == 'ADMIN' || user?.role == 'SUPER_ADMIN';
+    final selectedGarageId = isAdmin ? controller.selectedGarageId : null;
     if (!isAdmin && (user?.garageId == null || user!.garageId!.isEmpty)) {
       _future = Future.value(<String, dynamic>{});
       return;
     }
-    final path = isAdmin
+    final path = isAdmin && selectedGarageId == null
         ? ApiPaths.adminDashboard
-        : ApiPaths.garageDashboard(user!.garageId!);
-    _future = controller.cachedGet('dashboard_${user?.garageId ?? 'admin'}', path);
+        : ApiPaths.garageDashboard(selectedGarageId ?? user!.garageId!);
+    _future = controller.cachedGet(
+      'dashboard_${selectedGarageId ?? user?.garageId ?? 'admin'}',
+      path,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AppController>().user;
+    final isAdmin = user?.role == 'ADMIN' || user?.role == 'SUPER_ADMIN';
+    final notificationIndex = isAdmin ? 5 : 4;
+    final profileIndex = isAdmin ? 6 : 5;
     return RefreshIndicator(
       onRefresh: () async { setState(_load); await _future; },
       child: SingleChildScrollView(
@@ -49,13 +68,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     IconButton.filledTonal(
                       tooltip: 'নোটিফিকেশন',
-                      onPressed: () => context.read<AppController>().navigate(4),
+                      onPressed: () => context.read<AppController>().navigate(notificationIndex),
                       icon: const Icon(Icons.notifications_none_rounded),
                     ),
                     const SizedBox(width: 8),
                     InkWell(
                       borderRadius: BorderRadius.circular(99),
-                      onTap: () => context.read<AppController>().navigate(5),
+                      onTap: () => context.read<AppController>().navigate(profileIndex),
                       child: CircleAvatar(backgroundColor: AppColors.mint, child: Text((user?.name ?? 'চ').characters.first, style: const TextStyle(color: AppColors.forest, fontWeight: FontWeight.w900))),
                     ),
                   ],

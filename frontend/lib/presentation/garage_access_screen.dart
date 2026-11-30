@@ -124,6 +124,25 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
     }
   }
 
+  Future<void> _setStatus(String garageId, bool isActive) async {
+    setState(() => _reviewingId = garageId);
+    try {
+      await context.read<AppController>().mutate(
+        'PATCH',
+        ApiPaths.garageStatus(garageId),
+        {'isActive': isActive},
+      );
+      if (!mounted) return;
+      _load();
+      setState(() => _reviewingId = null);
+      _message(isActive ? 'গ্যারেজ চালু হয়েছে।' : 'গ্যারেজ disable হয়েছে।');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _reviewingId = null);
+      _message('$error', isError: true);
+    }
+  }
+
   Future<void> _refresh() async {
     final refreshed = await context.read<AppController>().refreshUser();
     if (!mounted) return;
@@ -151,9 +170,9 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const ListView(
-              padding: EdgeInsets.all(24),
-              children: [ShimmerBox(height: 420)],
+            return ListView(
+              padding: const EdgeInsets.all(24),
+              children: const [ShimmerBox(height: 420)],
             );
           }
           final raw = snapshot.data;
@@ -444,6 +463,7 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
   Widget _adminGarageCard(Map<String, dynamic> garage) {
     final id = _garageValue(garage, 'id');
     final approved = garage['isVerified'] == true;
+    final isActive = garage['isActive'] == true;
     final remarks = _garageValue(garage, 'approvalRemarks').trim();
     final pending = !approved && remarks.isEmpty;
     final busy = _reviewingId == id;
@@ -518,6 +538,33 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
                             )
                           : const Icon(Icons.check_rounded),
                       label: const Text('Accept'),
+                    ),
+                  ],
+                ),
+              if (approved)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => _setStatus(id, !isActive),
+                      icon: Icon(
+                        isActive
+                            ? Icons.pause_circle_outline_rounded
+                            : Icons.play_circle_outline_rounded,
+                      ),
+                      label: Text(isActive ? 'Disable' : 'Enable'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => context
+                              .read<AppController>()
+                              .selectGarage(id, openDashboard: true),
+                      icon: const Icon(Icons.login_rounded),
+                      label: const Text('Open'),
                     ),
                   ],
                 ),

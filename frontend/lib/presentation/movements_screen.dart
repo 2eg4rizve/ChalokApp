@@ -14,8 +14,25 @@ class MovementsScreen extends StatefulWidget {
 
 class _MovementsScreenState extends State<MovementsScreen> {
   late Future<dynamic> _future; String _filter = 'ALL';
-  @override void initState() { super.initState(); _load(); }
-  void _load() => _future = context.read<AppController>().cachedGet('movements', ApiPaths.movements);
+  String? _loadedScope;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = context.watch<AppController>().selectedGarageId ?? '';
+    if (_loadedScope != scope) {
+      _loadedScope = scope;
+      _load();
+    }
+  }
+  void _load() {
+    final controller = context.read<AppController>();
+    final garageId = controller.selectedGarageId;
+    _future = controller.cachedGet(
+      'movements_${garageId ?? 'all'}',
+      ApiPaths.movements,
+      query: garageId == null ? null : {'garageId': garageId},
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Padding(

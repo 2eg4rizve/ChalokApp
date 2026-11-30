@@ -49,6 +49,116 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _openPasswordRecovery() async {
+    final email = TextEditingController(text: _email.text.trim());
+    final token = TextEditingController();
+    final newPassword = TextEditingController();
+    var loading = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('পাসওয়ার্ড রিকভারি'),
+          content: SizedBox(
+            width: 430,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'ইমেইল',
+                    prefixIcon: Icon(Icons.alternate_email_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: token,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Reset token (email link থেকে)',
+                    prefixIcon: Icon(Icons.key_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: newPassword,
+                  onChanged: (_) => setDialogState(() {}),
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'নতুন পাসওয়ার্ড',
+                    prefixIcon: Icon(Icons.lock_reset_rounded),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: loading ? null : () => Navigator.pop(dialogContext),
+              child: const Text('বন্ধ করুন'),
+            ),
+            OutlinedButton(
+              onPressed: loading
+                  ? null
+                  : () async {
+                      setDialogState(() => loading = true);
+                      final error = await context
+                          .read<AppController>()
+                          .requestPasswordReset(email.text);
+                      if (!mounted) return;
+                      setDialogState(() => loading = false);
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            error ?? 'Password reset link পাঠানো হয়েছে।',
+                          ),
+                        ),
+                      );
+                    },
+              child: const Text('Reset link পাঠান'),
+            ),
+            FilledButton(
+              onPressed: loading ||
+                      token.text.trim().isEmpty ||
+                      newPassword.text.length < 8
+                  ? null
+                  : () async {
+                      setDialogState(() => loading = true);
+                      final error = await context
+                          .read<AppController>()
+                          .resetPassword(token.text, newPassword.text);
+                      if (!mounted) return;
+                      setDialogState(() => loading = false);
+                      if (error == null && dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            error ?? 'পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে।',
+                          ),
+                        ),
+                      );
+                    },
+              child: loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('পাসওয়ার্ড বদলান'),
+            ),
+          ],
+        ),
+      ),
+    );
+    email.dispose();
+    token.dispose();
+    newPassword.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         body: LayoutBuilder(
@@ -123,7 +233,14 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ),
                                   validator: (value) => (value?.length ?? 0) < 8 ? 'কমপক্ষে ৮ অক্ষর দিন' : null,
                                 ),
-                                const SizedBox(height: 22),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton(
+                                    onPressed: _openPasswordRecovery,
+                                    child: const Text('পাসওয়ার্ড ভুলে গেছেন?'),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
                                 FilledButton(
                                   onPressed: _loading ? null : _submit,
                                   child: AnimatedSwitcher(

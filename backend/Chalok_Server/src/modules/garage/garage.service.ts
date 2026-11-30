@@ -193,6 +193,21 @@ const reviewGarage = async (
   });
 };
 
+const setGarageStatus = async (
+  id: string,
+  isActive: boolean,
+  reviewerId: string,
+) => {
+  const garage = await getGarageById(id);
+  if (!garage.isVerified && isActive) {
+    throw new ConflictError("An unverified garage cannot be enabled.");
+  }
+  return prisma.garage.update({
+    where: { id },
+    data: { isActive, updatedById: reviewerId },
+  });
+};
+
 export default {
   createGarage,
   getAllGarages,
@@ -202,5 +217,6 @@ export default {
   updateGarage,
   deleteGarage,
   reviewGarage,
+  setGarageStatus,
 };
 

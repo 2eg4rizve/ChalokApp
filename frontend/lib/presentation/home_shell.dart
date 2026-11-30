@@ -41,25 +41,10 @@ class HomeShell extends StatelessWidget {
           children: [
             if (!controller.isOnline || controller.pendingCount > 0)
               _SyncBanner(controller: controller),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(.02, 0),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey(entries[index].label),
-                  child: entries[index].page,
-                ),
-              ),
-            ),
+            if ((role == 'ADMIN' || role == 'SUPER_ADMIN') &&
+                controller.selectedGarageId != null)
+              _GarageScopeBanner(controller: controller),
+            Expanded(child: entries[index].page),
           ],
         );
 
@@ -113,6 +98,13 @@ class HomeShell extends StatelessWidget {
           'গ্যারেজ অনুমোদন',
           GarageAccessScreen(),
         ),
+        _NavEntry(Icons.route_rounded, 'যাত্রা', MovementsScreen()),
+        _NavEntry(Icons.badge_rounded, 'চালক', DriversScreen()),
+        _NavEntry(
+          Icons.directions_car_filled_rounded,
+          'যানবাহন',
+          VehiclesScreen(),
+        ),
         _NavEntry(
           Icons.notifications_rounded,
           'নোটিফিকেশন',
@@ -145,8 +137,9 @@ class HomeShell extends StatelessWidget {
       ];
     }
 
+    // DRIVER and any future restricted role cannot access garage operations.
+    // Their own account and notifications stay available.
     return const [
-      _NavEntry(Icons.route_rounded, 'যাত্রা', MovementsScreen()),
       _NavEntry(
         Icons.notifications_rounded,
         'নোটিফিকেশন',
@@ -154,6 +147,43 @@ class HomeShell extends StatelessWidget {
       ),
       _NavEntry(Icons.person_rounded, 'প্রোফাইল', ProfileScreen()),
     ];
+  }
+}
+
+class _GarageScopeBanner extends StatelessWidget {
+  const _GarageScopeBanner({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.forest,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.warehouse_rounded, color: Colors.white, size: 17),
+            const SizedBox(width: 8),
+            Text(
+              'Garage scope: ' + (controller.selectedGarageId ?? ''),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => controller.selectGarage(null),
+              style: TextButton.styleFrom(foregroundColor: AppColors.amber),
+              child: const Text('সব garage'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 class _NavEntry {

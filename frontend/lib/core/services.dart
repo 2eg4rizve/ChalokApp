@@ -67,6 +67,31 @@ class ApiClient {
 
   Future<void> clearCookies() => jar.deleteAll();
 
+  Future<dynamic> upload(
+    String path,
+    String filePath,
+    String fileName, {
+    Map<String, dynamic> fields = const {},
+    String fieldName = 'file',
+  }) async {
+    final form = FormData.fromMap({
+      ...fields,
+      fieldName: await MultipartFile.fromFile(filePath, filename: fileName),
+    });
+    try {
+      final response = await dio.post<dynamic>(path, data: form);
+      final data = response.data;
+      if (data is Map && data.containsKey('data')) return data['data'];
+      return data;
+    } on DioException catch (error) {
+      final response = error.response?.data;
+      final message = response is Map
+          ? '${response['message'] ?? error.message}'
+          : error.message ?? 'ফাইল upload করা যায়নি';
+      throw ApiException(message, statusCode: error.response?.statusCode);
+    }
+  }
+
   Future<dynamic> request(
     String method,
     String path, {

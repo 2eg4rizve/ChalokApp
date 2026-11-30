@@ -30,6 +30,7 @@ export interface IAddDriver {
   isVerified?: boolean;
   isAvailable?: boolean;
   sortOrder?: number;
+  rating?: number;
   nominee?: IDriverNominee;
   garageId: string;
   enterById: string; // Required by Prisma schema

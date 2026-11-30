@@ -19,6 +19,7 @@ class AppController extends ChangeNotifier {
   bool isSyncing = false;
   bool darkMode = false;
   int navigationIndex = 0;
+  String? selectedGarageId;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   int get pendingCount => services.local.queue.length;
@@ -88,6 +89,35 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Future<String?> requestPasswordReset(String email) async {
+    try {
+      await services.api.request(
+        'POST',
+        ApiPaths.requestPasswordReset,
+        body: {
+          'email': email.trim(),
+          'redirectTo': AppConfig.clientOrigin,
+        },
+      );
+      return null;
+    } catch (error) {
+      return '$error';
+    }
+  }
+
+  Future<String?> resetPassword(String token, String newPassword) async {
+    try {
+      await services.api.request(
+        'POST',
+        ApiPaths.resetPassword,
+        body: {'token': token.trim(), 'newPassword': newPassword},
+      );
+      return null;
+    } catch (error) {
+      return '$error';
+    }
+  }
+
   Future<void> signOut() async {
     if (isOnline) {
       try {
@@ -97,6 +127,7 @@ class AppController extends ChangeNotifier {
     await services.api.clearCookies();
     user = null;
     navigationIndex = 0;
+    selectedGarageId = null;
     status = AppStatus.signedOut;
     await services.local.clearSession();
     notifyListeners();
@@ -117,8 +148,65 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Future<String?> updateProfile(Json body) async {
+    try {
+      await services.api.request('PATCH', ApiPaths.myProfile, body: body);
+      await refreshUser();
+      return null;
+    } catch (error) {
+      return '$error';
+    }
+  }
+
+  Future<String?> uploadProfilePicture(
+    String filePath,
+    String fileName,
+  ) async {
+    try {
+      await services.api.upload(
+        ApiPaths.profilePicture,
+        filePath,
+        fileName,
+      );
+      await refreshUser();
+      return null;
+    } catch (error) {
+      return '$error';
+    }
+  }
+
+  Future<String?> uploadAttachment({
+    required String filePath,
+    required String fileName,
+    required String entityType,
+    required String entityId,
+    required String kind,
+  }) async {
+    try {
+      await services.api.upload(
+        ApiPaths.attachmentUpload,
+        filePath,
+        fileName,
+        fields: {
+          'entityType': entityType,
+          'entityId': entityId,
+          'kind': kind,
+        },
+      );
+      return null;
+    } catch (error) {
+      return '$error';
+    }
+  }
+
   void navigate(int index) {
     navigationIndex = index;
+    notifyListeners();
+  }
+
+  void selectGarage(String? garageId, {bool openDashboard = false}) {
+    selectedGarageId = garageId;
+    if (openDashboard) navigationIndex = 0;
     notifyListeners();
   }
 

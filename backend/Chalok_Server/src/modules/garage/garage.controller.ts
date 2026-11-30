@@ -116,5 +116,23 @@ const reviewGarage = async (req: Request, res: Response, next: NextFunction) => 
   } catch (error) { next(error); }
 };
 
-export default { createGarage, getAllGarages, getMyGarages, getGarage, updateGarage, deleteGarage, reviewGarage };
+const setGarageStatus = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (typeof req.body.isActive !== "boolean") {
+      throw new BadRequestError("isActive must be a boolean.");
+    }
+    const result = await garageServices.setGarageStatus(
+      String(req.params.id || ""),
+      req.body.isActive,
+      req.user!.id,
+    );
+    return sendOk(
+      res,
+      result,
+      req.body.isActive ? "Garage enabled." : "Garage disabled.",
+    );
+  } catch (error) { next(error); }
+};
+
+export default { createGarage, getAllGarages, getMyGarages, getGarage, updateGarage, deleteGarage, reviewGarage, setGarageStatus };
 

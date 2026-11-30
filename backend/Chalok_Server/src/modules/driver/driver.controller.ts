@@ -16,6 +16,13 @@ const numberValue = (value: unknown) => {
   if (!Number.isFinite(parsed)) throw new ValidationError("sortOrder must be a number.");
   return parsed;
 };
+const ratingValue = (value: unknown) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 5) {
+    throw new ValidationError("rating must be between 0 and 5.");
+  }
+  return parsed;
+};
 
 const parseNominee = (value: unknown) => {
   if (!value) return undefined;
@@ -120,6 +127,7 @@ const addDriver = async (req: Request, res: Response, next: NextFunction) => {
     delete driverBody.nominee;
     delete driverBody.licenseExpiry;
     delete driverBody.dateOfBirth;
+    delete driverBody.rating;
     const payload: IAddDriver = {
       ...driverBody,
       ...uploads.main,
@@ -128,6 +136,7 @@ const addDriver = async (req: Request, res: Response, next: NextFunction) => {
       ...(req.body.isVerified !== undefined && { isVerified: booleanValue(req.body.isVerified) }),
       ...(req.body.isAvailable !== undefined && { isAvailable: booleanValue(req.body.isAvailable) }),
       ...(req.body.sortOrder !== undefined && { sortOrder: numberValue(req.body.sortOrder) }),
+      ...(req.body.rating !== undefined && req.body.rating !== "" && { rating: ratingValue(req.body.rating) }),
       garageId: scopedGarageId,
       enterById,
       ...(parsedLicenseExpiry && { licenseExpiry: parsedLicenseExpiry }),
@@ -274,6 +283,7 @@ const updateDriver = async (
     delete driverBody.nominee;
     delete driverBody.licenseExpiry;
     delete driverBody.dateOfBirth;
+    delete driverBody.rating;
     const payload: IUpdateDriver = {
       ...driverBody,
       ...uploads.main,
@@ -282,6 +292,7 @@ const updateDriver = async (
       ...(req.body.isVerified !== undefined && { isVerified: booleanValue(req.body.isVerified) }),
       ...(req.body.isAvailable !== undefined && { isAvailable: booleanValue(req.body.isAvailable) }),
       ...(req.body.sortOrder !== undefined && { sortOrder: numberValue(req.body.sortOrder) }),
+      ...(req.body.rating !== undefined && req.body.rating !== "" && { rating: ratingValue(req.body.rating) }),
       updatedById,
       ...(parsedLicenseExpiry && { licenseExpiry: parsedLicenseExpiry }),
       ...(parsedDateOfBirth && { dateOfBirth: parsedDateOfBirth }),

@@ -20,9 +20,9 @@ const addVehicleType = async (
     // Supports either an uploaded file (via Multer) or a string key/URL in req.body
     const image = req.file ? req.file.path : req.body.image;
 
-    if (!nameBn || !nameEn || !image || !garageId) {
+    if (!nameBn || !nameEn || !garageId) {
       throw new BadRequestError(
-        "Bengali name, English name, image, and garageId are required.",
+        "Bengali name, English name, and garageId are required.",
       );
     }
 
@@ -46,7 +46,7 @@ const addVehicleType = async (
       nameEn,
       garageId: scopedGarageId,
       enterById,
-      image: image,
+      image: image || "",
       ...(isActive !== undefined && {
         isActive: isActive === true || isActive === "true",
       }),

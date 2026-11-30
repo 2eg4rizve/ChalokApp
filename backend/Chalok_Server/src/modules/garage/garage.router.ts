@@ -11,6 +11,7 @@ router.post("/", auth(), idempotency(), uploadLogo.single("file"), garageControl
 router.get("/mine", auth(), garageController.getMyGarages);
 router.get("/", auth(UserRole.ADMIN, UserRole.SUPER_ADMIN), garageController.getAllGarages);
 router.patch("/:id/review", auth(UserRole.ADMIN, UserRole.SUPER_ADMIN), idempotency(), garageController.reviewGarage);
+router.patch("/:id/status", auth(UserRole.ADMIN, UserRole.SUPER_ADMIN), idempotency(), garageController.setGarageStatus);
 router.get("/:id", auth(), garageController.getGarage);
 router.patch("/:id", auth(), idempotency(), uploadLogo.single("file"), garageController.updateGarage);
 router.delete("/:id", auth(), idempotency(), garageController.deleteGarage);
