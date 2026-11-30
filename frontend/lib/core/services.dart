@@ -40,7 +40,12 @@ class ApiClient {
             baseUrl: AppConfig.baseUrl,
             connectTimeout: const Duration(seconds: 12),
             receiveTimeout: const Duration(seconds: 18),
-            headers: const {'Accept': 'application/json'},
+            headers: {
+              'Accept': 'application/json',
+              // Flutter native clients do not always add Origin automatically.
+              // Better Auth validates this exact value against trustedOrigins.
+              'Origin': AppConfig.clientOrigin,
+            },
           ),
         )..interceptors.add(CookieManager(jar));
 

@@ -31,6 +31,10 @@ Use `http://localhost:5000` for Windows/macOS/Linux/iOS simulator. Use your
 computer's LAN IP for a physical phone. The Android emulator uses
 `http://10.0.2.2:5000` by default.
 
+The native client sends `CLIENT_ORIGIN=http://localhost:4000` by default so
+Better Auth can validate login requests. If `APP_URL` changes on the backend,
+pass the same value with `--dart-define=CLIENT_ORIGIN=https://your-app-origin`.
+
 ## Architecture
 
 - `lib/core`: API, cookie session, local cache, connectivity and sync queue

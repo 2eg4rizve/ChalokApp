@@ -2,6 +2,11 @@ import 'package:flutter/foundation.dart';
 
 abstract final class AppConfig {
   static const apiUrl = String.fromEnvironment('API_URL');
+  static const configuredClientOrigin = String.fromEnvironment('CLIENT_ORIGIN');
+
+  static String get clientOrigin => configuredClientOrigin.isNotEmpty
+      ? configuredClientOrigin
+      : 'http://localhost:4000';
 
   static String get baseUrl {
     if (apiUrl.isNotEmpty) return apiUrl;

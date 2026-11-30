@@ -18,9 +18,23 @@ import { prisma } from "./lib/prisma";
 
 const app: Application = express();
 
+const allowedOrigins = [
+  process.env.APP_URL,
+  process.env.BETTER_AUTH_URL,
+  process.env.MOBILE_APP_ORIGIN,
+].filter(Boolean) as string[];
+
 app.use(
   cors({
-    origin: process.env.APP_URL || "http://localhost:4000", // client side url
+    origin: (origin, callback) => {
+      // Native clients may omit Origin. Browser and explicit native origins
+      // must match a configured trusted origin exactly.
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Origin is not allowed by CORS."));
+    },
     credentials: true,
   }),
 );
