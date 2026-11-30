@@ -19,16 +19,14 @@ class ChalokApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: controller.darkMode ? ThemeMode.dark : ThemeMode.light,
-      home: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 450),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        child: switch (controller.status) {
-          AppStatus.booting => const _SplashScreen(key: ValueKey('splash')),
-          AppStatus.signedOut => const AuthScreen(key: ValueKey('auth')),
-          AppStatus.ready => const HomeShell(key: ValueKey('home')),
-        },
-      ),
+      // Replacing provider-dependent roots inside AnimatedSwitcher can keep an
+      // outgoing dependent mounted while the same tree is reinserted after a
+      // quick logout/login, which triggers Flutter's ancestor assertion.
+      home: switch (controller.status) {
+        AppStatus.booting => const _SplashScreen(),
+        AppStatus.signedOut => const AuthScreen(),
+        AppStatus.ready => const HomeShell(),
+      },
     );
   }
 }

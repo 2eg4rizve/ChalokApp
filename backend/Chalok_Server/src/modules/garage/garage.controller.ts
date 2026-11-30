@@ -20,8 +20,8 @@ const createGarage = async (req: Request, res: Response, next: NextFunction) => 
   try {
     const logoUrl = req.file?.path || req.body.logoUrl;
     const { nameBn, nameEn, location } = req.body;
-    if (!nameBn || !nameEn || !location || !logoUrl) {
-      throw new BadRequestError("nameBn, nameEn, location and logo are required.");
+    if (!nameBn || !nameEn || !location) {
+      throw new BadRequestError("nameBn, nameEn and location are required.");
     }
     const latitude = numberOrUndefined(req.body.latitude, "latitude");
     const longitude = numberOrUndefined(req.body.longitude, "longitude");
@@ -36,7 +36,7 @@ const createGarage = async (req: Request, res: Response, next: NextFunction) => 
       nameBn: String(nameBn).trim(),
       nameEn: String(nameEn).trim(),
       location: String(location).trim(),
-      logoUrl,
+      logoUrl: logoUrl || "",
       ...(latitude !== undefined && { latitude }),
       ...(longitude !== undefined && { longitude }),
       enterById: req.user!.id,

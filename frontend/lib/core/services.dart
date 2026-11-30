@@ -34,7 +34,7 @@ class AppServices {
 }
 
 class ApiClient {
-  ApiClient(CookieJar jar)
+  ApiClient(this.jar)
       : dio = Dio(
           BaseOptions(
             baseUrl: AppConfig.baseUrl,
@@ -47,9 +47,25 @@ class ApiClient {
               'Origin': AppConfig.clientOrigin,
             },
           ),
-        )..interceptors.add(CookieManager(jar));
+        ) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          // Options supplied by individual calls can replace default headers.
+          // Enforce the trusted native origin for every auth and API request.
+          options.headers['Origin'] = AppConfig.clientOrigin;
+          options.headers['Accept'] = 'application/json';
+          handler.next(options);
+        },
+      ),
+    );
+    dio.interceptors.add(CookieManager(jar));
+  }
 
   final Dio dio;
+  final CookieJar jar;
+
+  Future<void> clearCookies() => jar.deleteAll();
 
   Future<dynamic> request(
     String method,

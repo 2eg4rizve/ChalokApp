@@ -56,7 +56,16 @@ app.get("/health/ready", async (_req, res) => {
   }
 });
 
-app.all("/api/auth/*splat", toNodeHandler(auth));
+const authHandler = toNodeHandler(auth);
+app.all("/api/auth/*splat", (req, res) => {
+  // Flutter/desktop clients may omit Origin even though Better Auth requires
+  // one for state-changing auth routes. Browser-supplied origins are never
+  // overwritten and are still validated against trustedOrigins.
+  if (!req.headers.origin) {
+    req.headers.origin = process.env.APP_URL || "http://localhost:4000";
+  }
+  return authHandler(req, res);
+});
 
 app.use("/user/api/v1", userRouter);
 app.use("/garage/api/v1", garageRouter);

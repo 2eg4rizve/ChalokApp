@@ -28,6 +28,30 @@ const ensureUnique = async (
 };
 
 const createGarage = async (payload: ICreateGarage) => {
+  const existing = await prisma.garage.findFirst({
+    where: { enterById: payload.enterById, deletedAt: null },
+    select: { id: true, isVerified: true, approvalRemarks: true },
+  });
+  if (existing) {
+    if (existing.isVerified || !existing.approvalRemarks) {
+      throw new ConflictError(
+        existing.isVerified
+          ? "This account already owns a garage."
+          : "A garage request is already pending review.",
+      );
+    }
+    await ensureUnique(payload, existing.id);
+    return prisma.garage.update({
+      where: { id: existing.id },
+      data: {
+        ...payload,
+        isActive: false,
+        isVerified: false,
+        approvalRemarks: null,
+        updatedById: payload.enterById,
+      },
+    });
+  }
   await ensureUnique(payload);
   return prisma.garage.create({
     data: {
@@ -148,7 +172,9 @@ const reviewGarage = async (
       data: {
         isVerified: approved,
         isActive: approved,
-        approvalRemarks: approvalRemarks || null,
+        approvalRemarks: approved
+          ? approvalRemarks?.trim() || null
+          : approvalRemarks?.trim() || "Rejected by reviewer.",
         updatedById: reviewerId,
       },
     });
@@ -156,6 +182,11 @@ const reviewGarage = async (
       await tx.user.update({
         where: { id: garage.enterById },
         data: { role: UserRole.GARAGE_WONER, garageId: id },
+      });
+    } else {
+      await tx.user.update({
+        where: { id: garage.enterById },
+        data: { role: UserRole.USER, garageId: null },
       });
     }
     return updated;

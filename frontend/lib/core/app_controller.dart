@@ -44,6 +44,7 @@ class AppController extends ChangeNotifier {
           if (sessionUser is Map) {
             user = AppUser.fromJson(Map<String, dynamic>.from(sessionUser));
             await services.local.cache('user', sessionUser);
+            await refreshUser(notify: false);
           }
         } catch (_) {
           // Retain a valid cached session for offline-first access.
@@ -68,6 +69,7 @@ class AppController extends ChangeNotifier {
       if (rawUser is! Map) return 'লগইন response-এ user পাওয়া যায়নি';
       user = AppUser.fromJson(Map<String, dynamic>.from(rawUser));
       await services.local.cache('user', rawUser);
+      await refreshUser(notify: false);
       await services.local.setHasSession(true);
       status = AppStatus.ready;
       notifyListeners();
@@ -92,11 +94,27 @@ class AppController extends ChangeNotifier {
         await services.api.request('POST', ApiPaths.signOut);
       } catch (_) {}
     }
+    await services.api.clearCookies();
     user = null;
     navigationIndex = 0;
     status = AppStatus.signedOut;
     await services.local.clearSession();
     notifyListeners();
+  }
+
+  Future<bool> refreshUser({bool notify = true}) async {
+    if (!isOnline) return false;
+    try {
+      final data = await services.api.request('GET', ApiPaths.myProfile);
+      if (data is! Map) return false;
+      final freshUser = Map<String, dynamic>.from(data);
+      user = AppUser.fromJson(freshUser);
+      await services.local.cache('user', freshUser);
+      if (notify) notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void navigate(int index) {

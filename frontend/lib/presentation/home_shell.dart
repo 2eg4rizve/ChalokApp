@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/chalok_logo.dart';
 import 'dashboard_screen.dart';
 import 'drivers_screen.dart';
+import 'garage_access_screen.dart';
 import 'movements_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -14,80 +15,202 @@ import 'vehicles_screen.dart';
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
-  static const _items = [
-    (Icons.space_dashboard_rounded, 'ড্যাশবোর্ড'),
-    (Icons.route_rounded, 'যাত্রা'),
-    (Icons.badge_rounded, 'চালক'),
-    (Icons.directions_car_filled_rounded, 'যানবাহন'),
-    (Icons.notifications_rounded, 'নোটিফিকেশন'),
-    (Icons.person_rounded, 'প্রোফাইল'),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final pages = const [DashboardScreen(), MovementsScreen(), DriversScreen(), VehiclesScreen(), NotificationsScreen(), ProfileScreen()];
-    return LayoutBuilder(builder: (context, constraints) {
-      final desktop = constraints.maxWidth >= 1050;
-      final index = controller.navigationIndex.clamp(0, pages.length - 1);
-      final body = Column(
-        children: [
-          if (!controller.isOnline || controller.pendingCount > 0)
-            _SyncBanner(controller: controller),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween(begin: const Offset(.02, 0), end: Offset.zero).animate(animation), child: child)),
-              child: KeyedSubtree(key: ValueKey(index), child: pages[index]),
+    final role = controller.user?.role ?? 'USER';
+
+    // A newly registered user has one responsibility: submit and track a
+    // garage request. Operational modules remain unavailable until approval.
+    if (role == 'USER') return const GarageAccessScreen();
+
+    final entries = _entriesFor(role);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 1050;
+        final rawIndex =
+            controller.navigationIndex.clamp(0, entries.length - 1);
+        final mobileIndexes = entries.length <= 5
+            ? List<int>.generate(entries.length, (index) => index)
+            : <int>[0, 1, 2, 3, entries.length - 1];
+        final index = desktop || mobileIndexes.contains(rawIndex)
+            ? rawIndex
+            : mobileIndexes.last;
+
+        final body = Column(
+          children: [
+            if (!controller.isOnline || controller.pendingCount > 0)
+              _SyncBanner(controller: controller),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(.02, 0),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey(entries[index].label),
+                  child: entries[index].page,
+                ),
+              ),
             ),
+          ],
+        );
+
+        if (desktop) {
+          return Scaffold(
+            body: Row(
+              children: [
+                _SideNavigation(
+                  entries: entries,
+                  index: index,
+                  onSelect: controller.navigate,
+                ),
+                Expanded(child: body),
+              ],
+            ),
+          );
+        }
+
+        final selectedMobileIndex = mobileIndexes.indexOf(index);
+        return Scaffold(
+          body: SafeArea(bottom: false, child: body),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex:
+                selectedMobileIndex < 0 ? 0 : selectedMobileIndex,
+            onDestinationSelected: (value) =>
+                controller.navigate(mobileIndexes[value]),
+            destinations: mobileIndexes
+                .map(
+                  (value) => NavigationDestination(
+                    icon: Icon(entries[value].icon),
+                    label: entries[value].label,
+                  ),
+                )
+                .toList(),
           ),
-        ],
-      );
-      if (desktop) {
-        return Scaffold(body: Row(children: [
-          _SideNavigation(index: index, onSelect: controller.navigate),
-          Expanded(child: body),
-        ]));
-      }
-      return Scaffold(
-        body: SafeArea(bottom: false, child: body),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: switch (index) { 0 => 0, 1 => 1, 2 => 2, 3 => 3, _ => 4 },
-          onDestinationSelected: (value) => controller.navigate([0, 1, 2, 3, 5][value]),
-          destinations: [0, 1, 2, 3, 5]
-              .map((value) => NavigationDestination(
-                    icon: Icon(_items[value].$1),
-                    label: _items[value].$2,
-                  ))
-              .toList(),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
+
+  List<_NavEntry> _entriesFor(String role) {
+    if (role == 'ADMIN' || role == 'SUPER_ADMIN') {
+      return const [
+        _NavEntry(
+          Icons.space_dashboard_rounded,
+          'ড্যাশবোর্ড',
+          DashboardScreen(),
+        ),
+        _NavEntry(
+          Icons.fact_check_rounded,
+          'গ্যারেজ অনুমোদন',
+          GarageAccessScreen(),
+        ),
+        _NavEntry(
+          Icons.notifications_rounded,
+          'নোটিফিকেশন',
+          NotificationsScreen(),
+        ),
+        _NavEntry(Icons.person_rounded, 'প্রোফাইল', ProfileScreen()),
+      ];
+    }
+
+    if (role == 'GARAGE_WONER' || role == 'MANAGER') {
+      return const [
+        _NavEntry(
+          Icons.space_dashboard_rounded,
+          'ড্যাশবোর্ড',
+          DashboardScreen(),
+        ),
+        _NavEntry(Icons.route_rounded, 'যাত্রা', MovementsScreen()),
+        _NavEntry(Icons.badge_rounded, 'চালক', DriversScreen()),
+        _NavEntry(
+          Icons.directions_car_filled_rounded,
+          'যানবাহন',
+          VehiclesScreen(),
+        ),
+        _NavEntry(
+          Icons.notifications_rounded,
+          'নোটিফিকেশন',
+          NotificationsScreen(),
+        ),
+        _NavEntry(Icons.person_rounded, 'প্রোফাইল', ProfileScreen()),
+      ];
+    }
+
+    return const [
+      _NavEntry(Icons.route_rounded, 'যাত্রা', MovementsScreen()),
+      _NavEntry(
+        Icons.notifications_rounded,
+        'নোটিফিকেশন',
+        NotificationsScreen(),
+      ),
+      _NavEntry(Icons.person_rounded, 'প্রোফাইল', ProfileScreen()),
+    ];
+  }
+}
+class _NavEntry {
+  const _NavEntry(this.icon, this.label, this.page);
+
+  final IconData icon;
+  final String label;
+  final Widget page;
 }
 
 class _SideNavigation extends StatelessWidget {
-  const _SideNavigation({required this.index, required this.onSelect});
-  final int index; final ValueChanged<int> onSelect;
+  const _SideNavigation({
+    required this.entries,
+    required this.index,
+    required this.onSelect,
+  });
+
+  final List<_NavEntry> entries;
+  final int index;
+  final ValueChanged<int> onSelect;
+
   @override
-  Widget build(BuildContext context) => Container(
-        width: 250,
-        margin: const EdgeInsets.all(14),
-        padding: const EdgeInsets.fromLTRB(14, 24, 14, 16),
-        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: BorderRadius.circular(28)),
-        child: Column(children: [
-          const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: ChalokLogo(size: 45))),
+  Widget build(BuildContext context) {
+    return Container(
+      width: 260,
+      margin: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 24, 14, 16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        children: [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: ChalokLogo(size: 45),
+            ),
+          ),
           const SizedBox(height: 34),
-          ...HomeShell._items.indexed.map((entry) {
+          ...entries.indexed.map((entry) {
             final selected = entry.$1 == index;
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: ListTile(
                 selected: selected,
-                selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: .1),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                leading: Icon(entry.$2.$1),
-                title: Text(entry.$2.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                selectedTileColor:
+                    Theme.of(context).colorScheme.primary.withValues(alpha: .1),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                leading: Icon(entry.$2.icon),
+                title: Text(
+                  entry.$2.label,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 onTap: () => onSelect(entry.$1),
               ),
             );
@@ -95,34 +218,68 @@ class _SideNavigation extends StatelessWidget {
           const Spacer(),
           const Divider(),
           const SizedBox(height: 8),
-          Text('Chalok v1.0', style: Theme.of(context).textTheme.bodySmall),
-        ]),
-      );
+          Text(
+            'Chalok v1.0',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
 }
-
 class _SyncBanner extends StatelessWidget {
   const _SyncBanner({required this.controller});
+
   final AppController controller;
+
   @override
-  Widget build(BuildContext context) => Material(
-        color: controller.isOnline ? AppColors.blue : AppColors.ink,
-        child: InkWell(
-          onTap: controller.isOnline ? controller.syncPending : null,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(controller.isOnline ? Icons.sync_rounded : Icons.cloud_off_rounded, color: Colors.white, size: 17),
+  Widget build(BuildContext context) {
+    final message = controller.isOnline
+        ? controller.pendingCount.toString() + 'টি পরিবর্তন sync হবে'
+        : 'Offline mode — পরিবর্তনগুলো নিরাপদে সংরক্ষিত হবে';
+    return Material(
+      color: controller.isOnline ? AppColors.blue : AppColors.ink,
+      child: InkWell(
+        onTap: controller.isOnline ? controller.syncPending : null,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  controller.isOnline
+                      ? Icons.sync_rounded
+                      : Icons.cloud_off_rounded,
+                  color: Colors.white,
+                  size: 17,
+                ),
                 const SizedBox(width: 8),
                 Text(
-                  controller.isOnline ? '${controller.pendingCount}টি পরিবর্তন sync হবে' : 'Offline mode — পরিবর্তনগুলো নিরাপদে সংরক্ষিত হবে',
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                if (controller.isSyncing) ...[const SizedBox(width: 12), const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))],
-              ]),
+                if (controller.isSyncing) ...[
+                  const SizedBox(width: 12),
+                  const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

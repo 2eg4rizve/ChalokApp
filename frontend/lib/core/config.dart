@@ -29,6 +29,8 @@ abstract final class ApiPaths {
   static const myProfile = '/user/api/v1/me';
   static const garages = '/garage/api/v1';
   static const myGarages = '/garage/api/v1/mine';
+  static String reviewGarage(String garageId) =>
+      '/garage/api/v1/$garageId/review';
   static const attachments = '/attachment/api/v1';
   static const movements = '/in-out/api/v1/all-movements';
   static const garageMovements = '/in-out/api/v1/garage';
