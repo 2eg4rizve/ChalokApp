@@ -9,7 +9,7 @@ import { ForbiddenError, NotFoundError } from "../../utils/errors";
 type Actor = { id: string; role: string; garageId?: string | null };
 
 const elevated = (actor: Actor) =>
-  [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(actor.role as UserRole);
+  actor.role === UserRole.ADMIN || actor.role === UserRole.SUPER_ADMIN;
 
 const assertEntityAccess = async (
   entityType: string,

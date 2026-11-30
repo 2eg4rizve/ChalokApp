@@ -8,7 +8,7 @@ export type AuthActor = {
 };
 
 export const isElevated = (actor: AuthActor) =>
-  [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(actor.role as UserRole);
+  actor.role === UserRole.ADMIN || actor.role === UserRole.SUPER_ADMIN;
 
 export const resolveGarageScope = (
   actor: AuthActor,

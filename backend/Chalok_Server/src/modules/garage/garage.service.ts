@@ -96,9 +96,8 @@ const getGarageById = async (id: string) => {
 
 const assertGarageAccess = async (id: string, actor: Actor) => {
   const garage = await getGarageById(id);
-  const elevated = [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(
-    actor.role as UserRole,
-  );
+  const elevated =
+    actor.role === UserRole.ADMIN || actor.role === UserRole.SUPER_ADMIN;
   if (!elevated && garage.enterById !== actor.id && actor.garageId !== id) {
     throw new ForbiddenError("You do not have access to this garage.");
   }
