@@ -6,8 +6,9 @@ import {
   IVehicleInPayload,
   IVehicleOutPayload,
 } from "./vehicleInOut.interface";
-import { MovementStatus } from "../../../generated/prisma/enums";
+import { AttachmentKind, MovementStatus } from "../../../generated/prisma/enums";
 import { assertGarageScope, resolveGarageScope } from "../../utils/access";
+import attachmentServices from "../attachment/attachment.service";
 
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role, garageId: req.user!.garageId });
 
@@ -32,7 +33,11 @@ const recordVehicleOut = async (
     } = req.body;
 
     const outRecordedById = (req as any).user?.id || req.body.outRecordedById;
-    const outPhotoUrl = req.file ? req.file.path : req.body.outPhotoUrl;
+    if (req.body.outPhotoUrl) {
+      throw new BadRequestError("External Gate OUT photo URLs are not accepted. Upload a file instead.");
+    }
+    if (!req.file) throw new BadRequestError("Gate OUT photo is required.");
+    const outPhotoUrl = req.file?.path;
 
     if (!vehicleId || !driverId || !garageId) {
       throw new BadRequestError(
@@ -84,6 +89,18 @@ const recordVehicleOut = async (
     };
 
     const result = await vehicleMovementServices.recordVehicleOut(payload);
+    if (req.file) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "MOVEMENT",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: req.file,
+          uploadedById: req.user!.id,
+        },
+        actor(req),
+      );
+    }
 
     return sendCreated(res, result, "Vehicle Gate OUT recorded successfully.");
   } catch (error) {
@@ -104,7 +121,11 @@ const recordVehicleIn = async (
       req.body;
 
     const inRecordedById = (req as any).user?.id || req.body.inRecordedById;
-    const inPhotoUrl = req.file ? req.file.path : req.body.inPhotoUrl;
+    if (req.body.inPhotoUrl) {
+      throw new BadRequestError("External Gate IN photo URLs are not accepted. Upload a file instead.");
+    }
+    if (!req.file) throw new BadRequestError("Gate IN photo is required.");
+    const inPhotoUrl = req.file?.path;
 
     if (!id) {
       throw new BadRequestError("Movement ID is required.");
@@ -148,6 +169,18 @@ const recordVehicleIn = async (
     };
 
     const result = await vehicleMovementServices.recordVehicleIn(id, payload);
+    if (req.file) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "MOVEMENT",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: req.file,
+          uploadedById: req.user!.id,
+        },
+        actor(req),
+      );
+    }
 
     return sendOk(res, result, "Vehicle Gate IN recorded successfully.");
   } catch (error) {

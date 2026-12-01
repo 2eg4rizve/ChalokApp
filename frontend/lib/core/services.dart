@@ -71,15 +71,21 @@ class ApiClient {
     String path,
     String filePath,
     String fileName, {
+    String method = 'POST',
     Map<String, dynamic> fields = const {},
     String fieldName = 'file',
+    Map<String, dynamic>? headers,
   }) async {
     final form = FormData.fromMap({
       ...fields,
       fieldName: await MultipartFile.fromFile(filePath, filename: fileName),
     });
     try {
-      final response = await dio.post<dynamic>(path, data: form);
+      final response = await dio.request<dynamic>(
+        path,
+        data: form,
+        options: Options(method: method, headers: headers),
+      );
       final data = response.data;
       if (data is Map && data.containsKey('data')) return data['data'];
       return data;

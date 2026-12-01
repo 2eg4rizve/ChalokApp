@@ -2,9 +2,10 @@ import UserService from "./user.service";
 import { NextFunction, Request, Response } from "express";
 import { sendCreated, sendOk, sendResponse } from "../../utils/sendResponse";
 import { BadRequestError, ValidationError } from "../../utils/errors";
-import { UserRole } from "../../../generated/prisma/enums";
+import { AttachmentKind, UserRole } from "../../../generated/prisma/enums";
 import menuPermissionServices from "../menuPermission/menuPermission.service";
 import notificationServices from "../notification/notification.service";
+import attachmentServices from "../attachment/attachment.service";
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const superAdminKey = process.env.SUPER_ADMIN_KEY;
@@ -153,6 +154,17 @@ const updateProfilePic = async (
     }
 
     const result = await UserService.updateProfilePic(user.id, image?.path);
+    await attachmentServices.createFileAttachment(
+      {
+        entityType: "USER",
+        entityId: user.id,
+        kind: AttachmentKind.PHOTO,
+        file: image,
+        uploadedById: user.id,
+        isPublic: true,
+      },
+      { id: user.id, role: user.role, garageId: user.garageId },
+    );
 
     return sendOk(res, result, "Profile picture updated successfully");
   } catch (error) {
@@ -176,6 +188,9 @@ const garageRequest = async (
       });
     }
 
+    if (req.body.logoUrl) {
+      throw new BadRequestError("External garage logo URLs are not accepted. Upload a file instead.");
+    }
     const image = req.file;
     if (image && image.path) {
       req.body.logoUrl = image?.path;
@@ -190,6 +205,17 @@ const garageRequest = async (
         ...req.body,
         enterById: user.id,
       });
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "GARAGE",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: image!,
+          uploadedById: user.id,
+          isPublic: true,
+        },
+        { id: user.id, role: user.role, garageId: user.garageId },
+      );
 
       return sendOk(res, result, "Garage Request Send.");
     }
@@ -214,6 +240,9 @@ const updateGarage = async (
       });
     }
 
+    if (req.body.logoUrl) {
+      throw new BadRequestError("External garage logo URLs are not accepted. Upload a file instead.");
+    }
     const image = req.file;
     if (image && image.path) {
       req.body.logoUrl = image?.path;
@@ -226,6 +255,19 @@ const updateGarage = async (
     }
 
     const result = await UserService.updateGarage(garageId, req.body, user?.id);
+    if (image) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "GARAGE",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: image,
+          uploadedById: user.id,
+          isPublic: true,
+        },
+        { id: user.id, role: user.role, garageId: user.garageId },
+      );
+    }
 
     return sendOk(res, result, "Garage Request Send.");
   } catch (error) {

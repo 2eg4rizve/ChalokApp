@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 
 import '../core/app_controller.dart';
 import '../core/config.dart';
+import '../core/media_picker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/media_picker_field.dart';
 
 class VehiclesScreen extends StatefulWidget {
   const VehiclesScreen({super.key});
@@ -45,7 +47,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
     );
     final nameBn = TextEditingController();
     final nameEn = TextEditingController();
-    final image = TextEditingController();
+    PickedMedia? vehiclePhoto;
     var status = 'IDLE';
     final formKey = GlobalKey<FormState>();
 
@@ -64,7 +66,13 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                   _field(garage, 'Garage ID', required: true),
                   _field(nameBn, 'গাড়ির বাংলা নাম', required: true),
                   _field(nameEn, 'Vehicle name (English)', required: true),
-                  _field(image, 'Image URL (ঐচ্ছিক)'),
+                  MediaPickerField(
+                    label: 'গাড়ির ছবি',
+                    helperText: 'ক্যামেরা অথবা device থেকে ছবি দিন',
+                    required: true,
+                    onChanged: (value) => vehiclePhoto = value,
+                  ),
+                  const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: status,
                     decoration: const InputDecoration(labelText: 'Status'),
@@ -109,17 +117,20 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
     );
 
     if (save == true && mounted) {
-      final synced = await controller.mutate(
-        'POST',
-        ApiPaths.addVehicle,
-        {
+      final fields = <String, dynamic>{
           'garageId': garage.text.trim(),
           'nameBn': nameBn.text.trim(),
           'nameEn': nameEn.text.trim(),
-          'image': image.text.trim(),
           'status': status,
-        },
-      );
+        };
+      final synced = await controller.submitMultipart(
+            method: 'POST',
+            path: ApiPaths.addVehicle,
+            filePath: vehiclePhoto!.path,
+            fileName: vehiclePhoto!.name,
+            fields: fields,
+          ) !=
+          null;
       if (mounted) {
         setState(_load);
         _message(synced ? 'গাড়ি যোগ হয়েছে।' : 'Offline-এ save হয়েছে।');
@@ -129,7 +140,6 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
     garage.dispose();
     nameBn.dispose();
     nameEn.dispose();
-    image.dispose();
   }
 
   Widget _field(

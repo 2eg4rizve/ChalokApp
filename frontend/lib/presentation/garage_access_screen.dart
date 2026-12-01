@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../core/app_controller.dart';
 import '../core/config.dart';
+import '../core/media_picker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/chalok_logo.dart';
 import '../widgets/common.dart';
+import '../widgets/media_picker_field.dart';
 
 String _garageValue(Map<String, dynamic> garage, String key) =>
     (garage[key] ?? '').toString();
@@ -25,7 +27,7 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _description = TextEditingController();
-  final _logoUrl = TextEditingController();
+  PickedMedia? _logo;
 
   late Future<dynamic> _future;
   bool _submitting = false;
@@ -59,7 +61,6 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
       _phone,
       _email,
       _description,
-      _logoUrl,
     ]) {
       controller.dispose();
     }
@@ -70,10 +71,8 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      final synced = await context.read<AppController>().mutate(
-        'POST',
-        ApiPaths.garages,
-        {
+      final controller = context.read<AppController>();
+      final fields = <String, dynamic>{
           'nameBn': _nameBn.text.trim(),
           'nameEn': _nameEn.text.trim(),
           'location': _location.text.trim(),
@@ -81,10 +80,16 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
           if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
           if (_description.text.trim().isNotEmpty)
             'description': _description.text.trim(),
-          if (_logoUrl.text.trim().isNotEmpty)
-            'logoUrl': _logoUrl.text.trim(),
-        },
-      );
+        };
+      final synced = _logo == null
+          ? await controller.mutate('POST', ApiPaths.garages, fields)
+          : await controller.submitMultipart(
+              method: 'POST',
+              path: ApiPaths.garages,
+              filePath: _logo!.path,
+              fileName: _logo!.name,
+              fields: fields,
+            ) != null;
       if (!mounted) return;
       _load();
       setState(() => _submitting = false);
@@ -348,7 +353,12 @@ class _GarageAccessScreenState extends State<GarageAccessScreen> {
                     _field(_location, 'লোকেশন', required: true),
                     _field(_phone, 'ফোন নম্বর'),
                     _field(_email, 'ইমেইল'),
-                    _field(_logoUrl, 'Logo URL (ঐচ্ছিক)'),
+                    MediaPickerField(
+                      label: 'গ্যারেজ logo / ছবি',
+                      helperText: 'ক্যামেরা অথবা device থেকে upload করুন',
+                      initialValue: _logo,
+                      onChanged: (value) => _logo = value,
+                    ),
                   ];
                   if (constraints.maxWidth < 680) {
                     return Column(

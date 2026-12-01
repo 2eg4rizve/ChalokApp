@@ -3,6 +3,7 @@ import {
   AttachmentStatus,
   UserRole,
 } from "../../../generated/prisma/enums";
+import path from "path";
 import { prisma } from "../../lib/prisma";
 import { ForbiddenError, NotFoundError } from "../../utils/errors";
 
@@ -31,6 +32,13 @@ const assertEntityAccess = async (
     const row = await prisma.driver.findFirst({ where: { id: entityId, deletedAt: null } });
     if (!row) throw new NotFoundError("Driver not found.");
     garageId = row.garageId;
+  } else if (type === "NOMINEE") {
+    const row = await prisma.driverNominee.findUnique({
+      where: { id: entityId },
+      include: { driver: { select: { garageId: true } } },
+    });
+    if (!row) throw new NotFoundError("Nominee not found.");
+    garageId = row.driver.garageId;
   } else if (type === "VEHICLE") {
     const row = await prisma.vehicleType.findUnique({ where: { id: entityId } });
     if (!row) throw new NotFoundError("Vehicle not found.");
@@ -66,6 +74,35 @@ const createAttachment = async (payload: {
   });
 };
 
+const createFileAttachment = async (
+  input: {
+    entityType: string;
+    entityId: string;
+    kind: AttachmentKind;
+    file: Express.Multer.File;
+    uploadedById: string;
+    isPublic?: boolean;
+  },
+  actor: Actor,
+) => {
+  const normalizedPath = input.file.path.replace(/\\/g, "/");
+  return createAttachment(
+    {
+      entityType: input.entityType.toUpperCase(),
+      entityId: input.entityId,
+      kind: input.kind,
+      fileKey: normalizedPath,
+      fileUrl: `/${normalizedPath}`,
+      fileName: path.basename(input.file.originalname),
+      mimeType: input.file.mimetype,
+      sizeBytes: input.file.size,
+      isPublic: input.isPublic ?? false,
+      uploadedById: input.uploadedById,
+    },
+    actor,
+  );
+};
+
 const listEntityAttachments = async (
   entityType: string,
   entityId: string,
@@ -99,5 +136,11 @@ const deleteAttachment = async (id: string, actor: Actor) => {
   });
 };
 
-export default { createAttachment, listEntityAttachments, updateStatus, deleteAttachment };
+export default {
+  createAttachment,
+  createFileAttachment,
+  listEntityAttachments,
+  updateStatus,
+  deleteAttachment,
+};
 

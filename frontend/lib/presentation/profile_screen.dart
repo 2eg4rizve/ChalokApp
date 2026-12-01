@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../core/app_controller.dart';
 import '../core/config.dart';
+import '../core/media_picker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -66,17 +67,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pickProfilePicture() async {
-    final result = await FilePicker.pickFiles(type: FileType.image);
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
-    if (file.path == null) {
-      _message('এই platform-এ file path পাওয়া যায়নি।', error: true);
-      return;
-    }
+    final file = await MediaPicker.pickImage(
+      context,
+      title: 'Profile picture',
+    );
+    if (file == null) return;
     setState(() => _uploading = true);
     final error = await context
         .read<AppController>()
-        .uploadProfilePicture(file.path!, file.name);
+        .uploadProfilePicture(file.path, file.name);
     if (!mounted) return;
     setState(() => _uploading = false);
     _message(error ?? 'Profile picture update হয়েছে।', error: error != null);

@@ -47,6 +47,10 @@ abstract final class ApiPaths {
       '/garage/api/v1/$garageId/status';
   static const attachments = '/attachment/api/v1';
   static const attachmentUpload = '/attachment/api/v1/upload';
+  static String entityAttachments(String entityType, String entityId) =>
+      '/attachment/api/v1/entity/$entityType/$entityId';
+  static String attachment(String attachmentId) =>
+      '/attachment/api/v1/$attachmentId';
   static const movements = '/in-out/api/v1/all-movements';
   static const garageMovements = '/in-out/api/v1/garage';
   static const gateOut = '/in-out/api/v1/gate-out';

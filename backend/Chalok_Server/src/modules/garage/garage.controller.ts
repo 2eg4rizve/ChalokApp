@@ -2,6 +2,8 @@ import { NextFunction, Request, Response } from "express";
 import { BadRequestError, ValidationError } from "../../utils/errors";
 import { sendCreated, sendOk } from "../../utils/sendResponse";
 import garageServices from "./garage.service";
+import attachmentServices from "../attachment/attachment.service";
+import { AttachmentKind } from "../../../generated/prisma/enums";
 
 const actor = (req: Request) => ({
   id: req.user!.id,
@@ -18,7 +20,10 @@ const numberOrUndefined = (value: unknown, field: string) => {
 
 const createGarage = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const logoUrl = req.file?.path || req.body.logoUrl;
+    if (req.body.logoUrl) {
+      throw new BadRequestError("External logo URLs are not accepted. Upload a file instead.");
+    }
+    const logoUrl = req.file?.path;
     const { nameBn, nameEn, location } = req.body;
     if (!nameBn || !nameEn || !location) {
       throw new BadRequestError("nameBn, nameEn and location are required.");
@@ -31,6 +36,7 @@ const createGarage = async (req: Request, res: Response, next: NextFunction) => 
     delete garageBody.isActive;
     delete garageBody.isVerified;
     delete garageBody.updatedById;
+    delete garageBody.logoUrl;
     const result = await garageServices.createGarage({
       ...garageBody,
       nameBn: String(nameBn).trim(),
@@ -41,6 +47,19 @@ const createGarage = async (req: Request, res: Response, next: NextFunction) => 
       ...(longitude !== undefined && { longitude }),
       enterById: req.user!.id,
     });
+    if (req.file) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "GARAGE",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: req.file,
+          uploadedById: req.user!.id,
+          isPublic: true,
+        },
+        actor(req),
+      );
+    }
     return sendCreated(res, result, "Garage request submitted successfully.");
   } catch (error) { next(error); }
 };
@@ -75,8 +94,12 @@ const getGarage = async (req: Request, res: Response, next: NextFunction) => {
 const updateGarage = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id || "");
-    const logoUrl = req.file?.path || req.body.logoUrl;
+    if (req.body.logoUrl) {
+      throw new BadRequestError("External logo URLs are not accepted. Upload a file instead.");
+    }
+    const logoUrl = req.file?.path;
     const garageBody = { ...req.body };
+    delete garageBody.logoUrl;
     delete garageBody.latitude;
     delete garageBody.longitude;
     const payload = {
@@ -90,6 +113,19 @@ const updateGarage = async (req: Request, res: Response, next: NextFunction) => 
     delete payload.isVerified;
     delete payload.isActive;
     const result = await garageServices.updateGarage(id, payload, actor(req));
+    if (req.file) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "GARAGE",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: req.file,
+          uploadedById: req.user!.id,
+          isPublic: true,
+        },
+        actor(req),
+      );
+    }
     return sendOk(res, result, "Garage updated successfully.");
   } catch (error) { next(error); }
 };

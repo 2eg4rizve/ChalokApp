@@ -3,8 +3,9 @@ import { BadRequestError, ValidationError } from "../../utils/errors";
 import { IAddVehicleType } from "./vehicle.interface";
 import { sendCreated, sendOk } from "../../utils/sendResponse";
 import vehicleTypeServices, { IUpdateVehicleType } from "./vehicle.service";
-import { VehicleStatus } from "../../../generated/prisma/enums";
+import { AttachmentKind, VehicleStatus } from "../../../generated/prisma/enums";
 import { assertGarageScope, resolveGarageScope } from "../../utils/access";
+import attachmentServices from "../attachment/attachment.service";
 
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role, garageId: req.user!.garageId });
 
@@ -17,8 +18,13 @@ const addVehicleType = async (
     const { nameBn, nameEn, garageId, isActive, sortOrder, status } = req.body;
     const enterById = (req as any).user?.id || req.body.enterById;
 
-    // Supports either an uploaded file (via Multer) or a string key/URL in req.body
-    const image = req.file ? req.file.path : req.body.image;
+    if (req.body.image) {
+      throw new BadRequestError("External vehicle image URLs are not accepted. Upload a file instead.");
+    }
+    const image = req.file?.path;
+    if (!req.file) {
+      throw new BadRequestError("A vehicle photo upload is required.");
+    }
 
     if (!nameBn || !nameEn || !garageId) {
       throw new BadRequestError(
@@ -57,6 +63,19 @@ const addVehicleType = async (
     };
 
     const result = await vehicleTypeServices.addVehicleType(payload);
+    if (req.file) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "VEHICLE",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: req.file,
+          uploadedById: req.user!.id,
+          isPublic: true,
+        },
+        actor(req),
+      );
+    }
 
     return sendCreated(res, result, "Vehicle type added successfully.");
   } catch (error) {
@@ -148,8 +167,10 @@ const updateVehicleType = async (
     const { nameBn, nameEn, isActive, sortOrder, status } = req.body;
     const updatedById = (req as any).user?.id || req.body.updatedById;
 
-    // Use newly uploaded file path if present, otherwise fallback to body image
-    const image = req.file ? req.file.path : req.body.image;
+    if (req.body.image) {
+      throw new BadRequestError("External vehicle image URLs are not accepted. Upload a file instead.");
+    }
+    const image = req.file?.path;
 
     if (!id) {
       throw new BadRequestError("Vehicle type ID is required.");
@@ -186,6 +207,19 @@ const updateVehicleType = async (
     };
 
     const result = await vehicleTypeServices.updateVehicleType(id, payload);
+    if (req.file) {
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: "VEHICLE",
+          entityId: result.id,
+          kind: AttachmentKind.PHOTO,
+          file: req.file,
+          uploadedById: req.user!.id,
+          isPublic: true,
+        },
+        actor(req),
+      );
+    }
 
     return sendOk(res, result, "Vehicle type updated successfully.");
   } catch (error) {

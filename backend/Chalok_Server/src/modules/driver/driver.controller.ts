@@ -4,6 +4,8 @@ import { BadRequestError, ValidationError } from "../../utils/errors";
 import { IAddDriver, IDriverNominee } from "./driver.interface";
 import driverServices, { IUpdateDriver } from "./driver.service";
 import { assertGarageScope, resolveGarageScope } from "../../utils/access";
+import { AttachmentKind } from "../../../generated/prisma/enums";
+import attachmentServices from "../attachment/attachment.service";
 
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role, garageId: req.user!.garageId });
 
@@ -36,6 +38,69 @@ const parseNominee = (value: unknown) => {
     }
   }
   throw new ValidationError("nominee must be an object.");
+};
+
+const driverAssetFields = [
+  "photoUrl",
+  "nidFrontUrl",
+  "nidBackUrl",
+  "licenseFrontUrl",
+  "licenseBackUrl",
+] as const;
+const nomineeAssetFields = ["photoUrl", "nidFrontUrl", "nidBackUrl"] as const;
+
+const rejectExternalAssetUrls = (
+  body: Record<string, unknown>,
+  nominee?: IDriverNominee,
+) => {
+  if (driverAssetFields.some((field) => Boolean(body[field]))) {
+    throw new BadRequestError(
+      "External Driver asset URLs are not accepted. Upload files instead.",
+    );
+  }
+  if (nominee && nomineeAssetFields.some((field) => Boolean(nominee[field]))) {
+    throw new BadRequestError(
+      "External Nominee asset URLs are not accepted. Upload files instead.",
+    );
+  }
+};
+
+const saveDriverAttachments = async (
+  req: Request,
+  result: { id: string; nominee?: { id: string } | null },
+) => {
+  const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
+  const definitions: Array<{
+    field: string;
+    entityType: "DRIVER" | "NOMINEE";
+    entityId: string | undefined;
+    kind: AttachmentKind;
+  }> = [
+    { field: "photoUrl", entityType: "DRIVER", entityId: result.id, kind: AttachmentKind.PHOTO },
+    { field: "nidFrontUrl", entityType: "DRIVER", entityId: result.id, kind: AttachmentKind.NID_FRONT },
+    { field: "nidBackUrl", entityType: "DRIVER", entityId: result.id, kind: AttachmentKind.NID_BACK },
+    { field: "licenseFrontUrl", entityType: "DRIVER", entityId: result.id, kind: AttachmentKind.LICENSE_FRONT },
+    { field: "licenseBackUrl", entityType: "DRIVER", entityId: result.id, kind: AttachmentKind.LICENSE_BACK },
+    { field: "nomineePhotoUrl", entityType: "NOMINEE", entityId: result.nominee?.id, kind: AttachmentKind.PHOTO },
+    { field: "nomineeNidFrontUrl", entityType: "NOMINEE", entityId: result.nominee?.id, kind: AttachmentKind.NID_FRONT },
+    { field: "nomineeNidBackUrl", entityType: "NOMINEE", entityId: result.nominee?.id, kind: AttachmentKind.NID_BACK },
+  ];
+  await Promise.all(
+    definitions.map(async (definition) => {
+      const file = files[definition.field]?.[0];
+      if (!file || !definition.entityId) return;
+      await attachmentServices.createFileAttachment(
+        {
+          entityType: definition.entityType,
+          entityId: definition.entityId,
+          kind: definition.kind,
+          file,
+          uploadedById: req.user!.id,
+        },
+        actor(req),
+      );
+    }),
+  );
 };
 
 const uploadedDriverFiles = (req: Request, nominee?: IDriverNominee) => {
@@ -73,6 +138,7 @@ const addDriver = async (req: Request, res: Response, next: NextFunction) => {
       nominee: rawNominee,
     } = req.body;
     const nominee = parseNominee(rawNominee);
+    rejectExternalAssetUrls(req.body, nominee);
     const uploads = uploadedDriverFiles(req, nominee);
 
     // Extract authenticated user ID (adjust if your auth middleware uses req.user?.userId or req.body.enterById)
@@ -128,6 +194,7 @@ const addDriver = async (req: Request, res: Response, next: NextFunction) => {
     delete driverBody.licenseExpiry;
     delete driverBody.dateOfBirth;
     delete driverBody.rating;
+    for (const field of driverAssetFields) delete driverBody[field];
     const payload: IAddDriver = {
       ...driverBody,
       ...uploads.main,
@@ -144,6 +211,7 @@ const addDriver = async (req: Request, res: Response, next: NextFunction) => {
     };
 
     const result = await driverServices.addDriver(payload);
+    await saveDriverAttachments(req, result);
 
     return sendCreated(res, result, "Driver added successfully.");
   } catch (error) {
@@ -235,6 +303,7 @@ const updateDriver = async (
     const { id } = req.params;
     const { email, licenseExpiry, dateOfBirth, nominee: rawNominee } = req.body;
     const nominee = parseNominee(rawNominee);
+    rejectExternalAssetUrls(req.body, nominee);
     const uploads = uploadedDriverFiles(req, nominee);
     const updatedById = (req as any).user?.id || req.body.updatedById;
 
@@ -284,6 +353,7 @@ const updateDriver = async (
     delete driverBody.licenseExpiry;
     delete driverBody.dateOfBirth;
     delete driverBody.rating;
+    for (const field of driverAssetFields) delete driverBody[field];
     const payload: IUpdateDriver = {
       ...driverBody,
       ...uploads.main,
@@ -299,6 +369,7 @@ const updateDriver = async (
     };
 
     const result = await driverServices.updateDriver(id, payload);
+    await saveDriverAttachments(req, result);
 
     return sendOk(res, result, "Driver updated successfully.");
   } catch (error) {
