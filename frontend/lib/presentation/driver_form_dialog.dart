@@ -264,7 +264,7 @@ class _DriverFormDialogState extends State<_DriverFormDialog> {
             child: Icon(Icons.badge_rounded),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -272,9 +272,9 @@ class _DriverFormDialogState extends State<_DriverFormDialog> {
                   _editing
                       ? 'চালক ও Nominee সম্পাদনা'
                       : 'চালক ও বাধ্যতামূলক Nominee',
-                  style: TextStyle(fontWeight: FontWeight.w900),
+                  style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
-                Text(
+                const Text(
                   'সব তথ্য ও ৮টি ছবি/document আবশ্যক',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
                 ),
