@@ -98,6 +98,44 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> uploadMultiple(
+    String path, {
+    required String method,
+    required Map<String, String> filePaths,
+    required Map<String, String> fileNames,
+    Map<String, dynamic> fields = const {},
+    Map<String, dynamic>? headers,
+  }) async {
+    final form = FormData.fromMap(fields);
+    for (final entry in filePaths.entries) {
+      form.files.add(
+        MapEntry(
+          entry.key,
+          await MultipartFile.fromFile(
+            entry.value,
+            filename: fileNames[entry.key] ?? entry.value,
+          ),
+        ),
+      );
+    }
+    try {
+      final response = await dio.request<dynamic>(
+        path,
+        data: form,
+        options: Options(method: method, headers: headers),
+      );
+      final data = response.data;
+      if (data is Map && data.containsKey('data')) return data['data'];
+      return data;
+    } on DioException catch (error) {
+      final response = error.response?.data;
+      final message = response is Map
+          ? '${response['message'] ?? error.message}'
+          : error.message ?? 'ফাইল upload করা যায়নি';
+      throw ApiException(message, statusCode: error.response?.statusCode);
+    }
+  }
+
   Future<dynamic> request(
     String method,
     String path, {

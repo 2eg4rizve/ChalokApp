@@ -1,11 +1,16 @@
 import { NextFunction, Request, Response } from "express";
 import { sendCreated, sendOk } from "../../utils/sendResponse";
 import { BadRequestError, ValidationError } from "../../utils/errors";
-import { IAddDriver, IDriverNominee } from "./driver.interface";
+import {
+  IAddDriver,
+  IDriverAttachmentInput,
+  IDriverNominee,
+} from "./driver.interface";
 import driverServices, { IUpdateDriver } from "./driver.service";
 import { assertGarageScope, resolveGarageScope } from "../../utils/access";
 import { AttachmentKind } from "../../../generated/prisma/enums";
 import attachmentServices from "../attachment/attachment.service";
+import { promises as fs } from "fs";
 
 const actor = (req: Request) => ({ id: req.user!.id, role: req.user!.role, garageId: req.user!.garageId });
 
@@ -126,6 +131,48 @@ const uploadedDriverFiles = (req: Request, nominee?: IDriverNominee) => {
   };
 };
 
+const buildAtomicAttachmentInputs = (req: Request): IDriverAttachmentInput[] => {
+  const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
+  const definitions: Array<{
+    field: string;
+    target: "DRIVER" | "NOMINEE";
+    kind: AttachmentKind;
+  }> = [
+    { field: "photoUrl", target: "DRIVER", kind: AttachmentKind.PHOTO },
+    { field: "nidFrontUrl", target: "DRIVER", kind: AttachmentKind.NID_FRONT },
+    { field: "nidBackUrl", target: "DRIVER", kind: AttachmentKind.NID_BACK },
+    { field: "licenseFrontUrl", target: "DRIVER", kind: AttachmentKind.LICENSE_FRONT },
+    { field: "licenseBackUrl", target: "DRIVER", kind: AttachmentKind.LICENSE_BACK },
+    { field: "nomineePhotoUrl", target: "NOMINEE", kind: AttachmentKind.PHOTO },
+    { field: "nomineeNidFrontUrl", target: "NOMINEE", kind: AttachmentKind.NID_FRONT },
+    { field: "nomineeNidBackUrl", target: "NOMINEE", kind: AttachmentKind.NID_BACK },
+  ];
+  return definitions.flatMap((definition) => {
+    const file = files[definition.field]?.[0];
+    if (!file) return [];
+    const fileKey = file.path.replace(/\\/g, "/");
+    return [{
+      target: definition.target,
+      kind: definition.kind,
+      fileKey,
+      fileUrl: `/${fileKey}`,
+      fileName: file.originalname,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+      uploadedById: req.user!.id,
+    }];
+  });
+};
+
+const cleanupUploadedFiles = async (req: Request) => {
+  const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
+  await Promise.all(
+    Object.values(files)
+      .flat()
+      .map((file) => fs.unlink(file.path).catch(() => undefined)),
+  );
+};
+
 const addDriver = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const {
@@ -140,81 +187,137 @@ const addDriver = async (req: Request, res: Response, next: NextFunction) => {
     const nominee = parseNominee(rawNominee);
     rejectExternalAssetUrls(req.body, nominee);
     const uploads = uploadedDriverFiles(req, nominee);
+    const enterById = req.user!.id;
 
-    // Extract authenticated user ID (adjust if your auth middleware uses req.user?.userId or req.body.enterById)
-    const enterById = (req as any).user?.id || req.body.enterById;
-
-    if (!nameBn || !nameEn || !phone) {
+    const requiredDriverFields = {
+      nameBn,
+      nameEn,
+      phone,
+      email,
+      nidNumber: req.body.nidNumber,
+      address: req.body.address,
+      licenseNo: req.body.licenseNo,
+      licenseExpiry,
+      dateOfBirth,
+      gender: req.body.gender,
+    };
+    const missingDriverFields = Object.entries(requiredDriverFields)
+      .filter(([, value]) => !String(value ?? "").trim())
+      .map(([field]) => field);
+    if (missingDriverFields.length) {
       throw new BadRequestError(
-        "Driver Bengali name, English name, and phone number are required.",
+        `Missing required Driver fields: ${missingDriverFields.join(", ")}.`,
+      );
+    }
+    if (!nominee) {
+      throw new BadRequestError("Complete Nominee information is required.");
+    }
+    const requiredNomineeFields = [
+      "nameBn",
+      "nameEn",
+      "relation",
+      "phone",
+      "nidNumber",
+      "address",
+    ] as const;
+    const missingNomineeFields = requiredNomineeFields.filter(
+      (field) => !String(nominee[field] ?? "").trim(),
+    );
+    if (missingNomineeFields.length) {
+      throw new BadRequestError(
+        `Missing required Nominee fields: ${missingNomineeFields.join(", ")}.`,
       );
     }
 
-    if (!enterById) {
+    const files = (req.files || {}) as Record<string, Express.Multer.File[]>;
+    const requiredFiles = [
+      "photoUrl",
+      "nidFrontUrl",
+      "nidBackUrl",
+      "licenseFrontUrl",
+      "licenseBackUrl",
+      "nomineePhotoUrl",
+      "nomineeNidFrontUrl",
+      "nomineeNidBackUrl",
+    ];
+    const missingFiles = requiredFiles.filter((field) => !files[field]?.[0]);
+    if (missingFiles.length) {
       throw new BadRequestError(
-        "Authenticated user ID (enterById) is required.",
+        `Missing required Driver/Nominee files: ${missingFiles.join(", ")}.`,
       );
     }
 
-    if (email && !emailRegex.test(email)) {
+    if (!emailRegex.test(String(email))) {
       throw new ValidationError("Invalid email format.");
     }
-
-    // Validate and parse Date fields if provided as ISO strings
-    let parsedLicenseExpiry: Date | undefined;
-    if (licenseExpiry) {
-      parsedLicenseExpiry = new Date(licenseExpiry);
-      if (isNaN(parsedLicenseExpiry.getTime())) {
-        throw new ValidationError("Invalid license expiry date format.");
-      }
+    if (!/^\+?[0-9]{10,15}$/.test(String(phone).replace(/[\s-]/g, ""))) {
+      throw new ValidationError("Driver phone must contain 10 to 15 digits.");
+    }
+    if (!/^\+?[0-9]{10,15}$/.test(String(nominee.phone).replace(/[\s-]/g, ""))) {
+      throw new ValidationError("Nominee phone must contain 10 to 15 digits.");
+    }
+    if (!/^[0-9]{10,17}$/.test(String(req.body.nidNumber))) {
+      throw new ValidationError("Driver NID must contain 10 to 17 digits.");
+    }
+    if (!/^[0-9]{10,17}$/.test(String(nominee.nidNumber))) {
+      throw new ValidationError("Nominee NID must contain 10 to 17 digits.");
     }
 
-    let parsedDateOfBirth: Date | undefined;
-    if (dateOfBirth) {
-      parsedDateOfBirth = new Date(dateOfBirth);
-      if (isNaN(parsedDateOfBirth.getTime())) {
-        throw new ValidationError("Invalid date of birth format.");
-      }
+    const parsedLicenseExpiry = new Date(licenseExpiry);
+    if (isNaN(parsedLicenseExpiry.getTime())) {
+      throw new ValidationError("Invalid license expiry date format.");
     }
-
-    // Validate required fields on nested nominee if nominee object is passed
-    if (uploads.nominee) {
-      if (!uploads.nominee.nameBn || !uploads.nominee.nameEn || !uploads.nominee.relation) {
-        throw new BadRequestError(
-          "Nominee Bengali name, English name, and relation are required.",
-        );
-      }
+    const parsedDateOfBirth = new Date(dateOfBirth);
+    if (isNaN(parsedDateOfBirth.getTime()) || parsedDateOfBirth >= new Date()) {
+      throw new ValidationError("Driver date of birth must be a valid past date.");
     }
 
     const scopedGarageId = resolveGarageScope(actor(req), req.body.garageId);
     if (!scopedGarageId) throw new BadRequestError("garageId is required.");
-
-    const driverBody = { ...req.body };
-    delete driverBody.nominee;
-    delete driverBody.licenseExpiry;
-    delete driverBody.dateOfBirth;
-    delete driverBody.rating;
-    for (const field of driverAssetFields) delete driverBody[field];
     const payload: IAddDriver = {
-      ...driverBody,
-      ...uploads.main,
-      ...(uploads.nominee && { nominee: uploads.nominee }),
-      ...(req.body.isActive !== undefined && { isActive: booleanValue(req.body.isActive) }),
-      ...(req.body.isVerified !== undefined && { isVerified: booleanValue(req.body.isVerified) }),
-      ...(req.body.isAvailable !== undefined && { isAvailable: booleanValue(req.body.isAvailable) }),
-      ...(req.body.sortOrder !== undefined && { sortOrder: numberValue(req.body.sortOrder) }),
+      nameBn: String(nameBn).trim(),
+      nameEn: String(nameEn).trim(),
+      phone: String(phone).trim(),
+      email: String(email).trim().toLowerCase(),
+      nidNumber: String(req.body.nidNumber).trim(),
+      address: String(req.body.address).trim(),
+      licenseNo: String(req.body.licenseNo).trim(),
+      licenseExpiry: parsedLicenseExpiry,
+      dateOfBirth: parsedDateOfBirth,
+      gender: String(req.body.gender).trim(),
+      photoUrl: uploads.main.photoUrl!,
+      nidFrontUrl: uploads.main.nidFrontUrl!,
+      nidBackUrl: uploads.main.nidBackUrl!,
+      licenseFrontUrl: uploads.main.licenseFrontUrl!,
+      licenseBackUrl: uploads.main.licenseBackUrl!,
+      nominee: {
+        nameBn: String(nominee.nameBn).trim(),
+        nameEn: String(nominee.nameEn).trim(),
+        relation: String(nominee.relation).trim(),
+        phone: String(nominee.phone).trim(),
+        nidNumber: String(nominee.nidNumber).trim(),
+        address: String(nominee.address).trim(),
+        photoUrl: uploads.nominee!.photoUrl!,
+        nidFrontUrl: uploads.nominee!.nidFrontUrl!,
+        nidBackUrl: uploads.nominee!.nidBackUrl!,
+      },
+      ...(req.body.isActive !== undefined && { isActive: booleanValue(req.body.isActive)! }),
+      ...(req.body.isVerified !== undefined && { isVerified: booleanValue(req.body.isVerified)! }),
+      ...(req.body.isAvailable !== undefined && { isAvailable: booleanValue(req.body.isAvailable)! }),
+      ...(req.body.sortOrder !== undefined && { sortOrder: numberValue(req.body.sortOrder)! }),
       ...(req.body.rating !== undefined && req.body.rating !== "" && { rating: ratingValue(req.body.rating) }),
       garageId: scopedGarageId,
       enterById,
-      ...(parsedLicenseExpiry && { licenseExpiry: parsedLicenseExpiry }),
-      ...(parsedDateOfBirth && { dateOfBirth: parsedDateOfBirth }),
     };
 
-    const result = await driverServices.addDriver(payload);
-    await saveDriverAttachments(req, result);
+    const result = await driverServices.addDriver(
+      payload,
+      buildAtomicAttachmentInputs(req),
+    );
 
     return sendCreated(res, result, "Driver added successfully.");
   } catch (error) {
+    await cleanupUploadedFiles(req);
     console.log("Error: ", error);
     next(error);
   }

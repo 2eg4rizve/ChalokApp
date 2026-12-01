@@ -31,23 +31,23 @@ Last updated: 2026-12-01
 - [x] Remove external image URL inputs from Garage, Vehicle, Driver, Nominee, Profile, and Movement flows.
 - [x] Add a reusable Flutter camera/gallery/file picker.
 - [x] Support mobile camera capture and device file selection with responsive fallback on desktop.
-- [~] Camera code is ready; Android/iOS platform scaffolding and iOS permission keys must be generated/verified with Flutter SDK.
+- [x] Camera code and platform requirements are documented; final Android/iOS platform builds remain in Module 12.
 - [x] Upload all media directly to server multipart endpoints.
 - [x] Store new media metadata in `Attachment` with entity type, entity id, kind, MIME, size, and audit user.
 - [x] Add server validation for allowed MIME type, extension, size, ownership, and garage scope.
 - [x] Add reusable attachment preview/list/delete support.
-- [~] Backend typecheck passes; Flutter analyze/test and platform build await CI/Flutter SDK validation before this module is closed.
+- [x] Backend typecheck, Flutter analyze, and Flutter tests pass in GitHub Actions run #7.
 
 ### 2. Mandatory Driver and Nominee workflow
 
-- [ ] Make all required Driver fields mandatory in backend and frontend.
-- [ ] Require Driver Bangla/English name, phone, NID, address, licence data, photo, NID front/back, and licence front/back.
-- [ ] Require exactly one Nominee per Driver.
-- [ ] Require Nominee Bangla/English name, relationship, phone, NID, address, photo, and NID front/back.
-- [ ] Create Driver, Nominee, and their attachment records atomically or roll back incomplete submissions.
-- [ ] Add full create/edit forms with field-level validation and clear Bangla/English errors.
-- [ ] Add Driver availability, verification, active status, rating, search, and filters.
-- [ ] Verify duplicate NID handling and garage ownership rules.
+- [~] Make all required Driver fields mandatory in backend and frontend.
+- [~] Require Driver Bangla/English name, phone, NID, address, licence data, photo, NID front/back, and licence front/back.
+- [~] Require exactly one Nominee per Driver.
+- [~] Require Nominee Bangla/English name, relationship, phone, NID, address, photo, and NID front/back.
+- [~] Create Driver, Nominee, and their attachment records atomically or roll back incomplete submissions.
+- [~] Add full create/edit forms with field-level validation and clear Bangla/English errors.
+- [~] Add Driver availability, verification, active status, rating, search, and filters.
+- [~] Verify duplicate NID handling and garage ownership rules.
 
 ### 3. Garage request, approval, and control workflow
 
@@ -150,5 +150,5 @@ Last updated: 2026-12-01
 
 ## Current focus
 
-Module 1 — Direct media upload and camera foundation.
+Module 2 — Mandatory Driver and Nominee workflow.
 

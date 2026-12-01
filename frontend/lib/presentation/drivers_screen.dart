@@ -1,15 +1,15 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_controller.dart';
 import '../core/config.dart';
+import '../core/media_picker.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'driver_form_dialog.dart';
 
 class DriversScreen extends StatefulWidget {
   const DriversScreen({super.key});
-
   @override
   State<DriversScreen> createState() => _DriversScreenState();
 }
@@ -17,6 +17,8 @@ class DriversScreen extends StatefulWidget {
 class _DriversScreenState extends State<DriversScreen> {
   late Future<dynamic> _future;
   String _query = '';
+  String _availability = 'ALL';
+  String _verification = 'ALL';
   String? _loadedScope;
 
   @override
@@ -33,145 +35,24 @@ class _DriversScreenState extends State<DriversScreen> {
     final controller = context.read<AppController>();
     final garageId = controller.selectedGarageId;
     _future = controller.cachedGet(
-      'drivers_' + (garageId ?? 'all'),
+      'drivers_${garageId ?? 'all'}',
       ApiPaths.drivers,
       query: garageId == null ? null : {'garageId': garageId},
     );
   }
 
   Future<void> _addDriver() async {
-    final controller = context.read<AppController>();
-    final garage = TextEditingController(
-      text: controller.selectedGarageId ?? controller.user?.garageId ?? '',
-    );
-    final nameBn = TextEditingController();
-    final nameEn = TextEditingController();
-    final phone = TextEditingController();
-    final email = TextEditingController();
-    final license = TextEditingController();
-    final nomineeBn = TextEditingController();
-    final nomineeEn = TextEditingController();
-    final nomineeRelation = TextEditingController();
-    final nomineePhone = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('নতুন চালক ও nominee'),
-        content: SizedBox(
-          width: 620,
-          child: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                children: [
-                  _dialogField(garage, 'Garage ID', required: true),
-                  _dialogField(nameBn, 'চালকের বাংলা নাম', required: true),
-                  _dialogField(nameEn, 'Driver name (English)', required: true),
-                  _dialogField(phone, 'ফোন', required: true),
-                  _dialogField(email, 'ইমেইল'),
-                  _dialogField(license, 'লাইসেন্স নম্বর'),
-                  const Divider(height: 28),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Nominee information (ঐচ্ছিক)',
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _dialogField(nomineeBn, 'Nominee বাংলা নাম'),
-                  _dialogField(nomineeEn, 'Nominee English name'),
-                  _dialogField(nomineeRelation, 'সম্পর্ক'),
-                  _dialogField(nomineePhone, 'Nominee ফোন'),
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('বাতিল'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('চালক যোগ করুন'),
-          ),
-        ],
-      ),
-    );
-
-    if (save == true && mounted) {
-      final hasNominee = nomineeBn.text.trim().isNotEmpty ||
-          nomineeEn.text.trim().isNotEmpty ||
-          nomineeRelation.text.trim().isNotEmpty;
-      final synced = await controller.mutate(
-        'POST',
-        ApiPaths.addDriver,
-        {
-          'garageId': garage.text.trim(),
-          'nameBn': nameBn.text.trim(),
-          'nameEn': nameEn.text.trim(),
-          'phone': phone.text.trim(),
-          if (email.text.trim().isNotEmpty) 'email': email.text.trim(),
-          if (license.text.trim().isNotEmpty)
-            'licenseNo': license.text.trim(),
-          if (hasNominee)
-            'nominee': {
-              'nameBn': nomineeBn.text.trim(),
-              'nameEn': nomineeEn.text.trim(),
-              'relation': nomineeRelation.text.trim(),
-              if (nomineePhone.text.trim().isNotEmpty)
-                'phone': nomineePhone.text.trim(),
-            },
-        },
-      );
-      if (mounted) {
-        setState(_load);
-        _message(
-          synced ? 'চালক যোগ হয়েছে।' : 'Offline-এ save হয়েছে।',
-        );
-      }
-    }
-
-    for (final item in [
-      garage,
-      nameBn,
-      nameEn,
-      phone,
-      email,
-      license,
-      nomineeBn,
-      nomineeEn,
-      nomineeRelation,
-      nomineePhone,
-    ]) {
-      item.dispose();
-    }
+    final saved = await showAddDriverDialog(context);
+    if (!mounted || !saved) return;
+    setState(_load);
+    _message('চালক ও Nominee সফলভাবে যোগ হয়েছে।');
   }
 
-  Widget _dialogField(
-    TextEditingController controller,
-    String label, {
-    bool required = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextFormField(
-        controller: controller,
-        decoration: InputDecoration(labelText: label),
-        validator: required
-            ? (value) =>
-                (value?.trim().isEmpty ?? true) ? label + ' লিখুন' : null
-            : null,
-      ),
-    );
+  Future<void> _editDriver(Map<String, dynamic> driver) async {
+    final saved = await showEditDriverDialog(context, driver);
+    if (!mounted || !saved) return;
+    setState(_load);
+    _message('চালক ও Nominee তথ্য update হয়েছে।');
   }
 
   Future<void> _rateDriver(Map<String, dynamic> driver) async {
@@ -189,7 +70,7 @@ class _DriversScreenState extends State<DriversScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  rating.toStringAsFixed(1) + ' / 5',
+                  '${rating.toStringAsFixed(1)} / 5',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 Slider(
@@ -222,30 +103,26 @@ class _DriversScreenState extends State<DriversScreen> {
       ApiPaths.updateDriver((driver['id'] ?? '').toString()),
       {'rating': rating},
     );
-    if (mounted) {
-      setState(_load);
-      _message('Driver rating update হয়েছে।');
-    }
+    if (!mounted) return;
+    setState(_load);
+    _message('Driver rating update হয়েছে।');
   }
 
-  Future<void> _uploadLicense(Map<String, dynamic> driver) async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+  Future<void> _replaceLicense(Map<String, dynamic> driver) async {
+    final file = await MediaPicker.pickImage(
+      context,
+      title: 'Licence front update',
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
-    if (file.path == null) return;
+    if (file == null || !mounted) return;
     final error = await context.read<AppController>().uploadAttachment(
-          filePath: file.path!,
+          filePath: file.path,
           fileName: file.name,
           entityType: 'DRIVER',
           entityId: (driver['id'] ?? '').toString(),
           kind: 'LICENSE_FRONT',
         );
-    if (mounted) {
-      _message(error ?? 'লাইসেন্স document upload হয়েছে।', error: error != null);
-    }
+    if (!mounted) return;
+    _message(error ?? 'Licence document upload হয়েছে।', error: error != null);
   }
 
   void _message(String message, {bool error = false}) {
@@ -256,6 +133,31 @@ class _DriversScreenState extends State<DriversScreen> {
         backgroundColor: error ? AppColors.danger : AppColors.forest,
       ),
     );
+  }
+
+  bool _matches(Map<String, dynamic> driver) {
+    final nominee = driver['nominee'];
+    final text = [
+      driver['nameBn'],
+      driver['nameEn'],
+      driver['phone'],
+      driver['email'],
+      driver['nidNumber'],
+      driver['licenseNo'],
+      if (nominee is Map) ...nominee.values,
+    ].join(' ').toLowerCase();
+    if (!text.contains(_query)) return false;
+    if (_availability == 'AVAILABLE' && driver['isAvailable'] != true) {
+      return false;
+    }
+    if (_availability == 'BUSY' && driver['isAvailable'] == true) return false;
+    if (_verification == 'VERIFIED' && driver['isVerified'] != true) {
+      return false;
+    }
+    if (_verification == 'PENDING' && driver['isVerified'] == true) {
+      return false;
+    }
+    return true;
   }
 
   @override
@@ -269,7 +171,8 @@ class _DriversScreenState extends State<DriversScreen> {
             children: [
               PageHeader(
                 title: 'চালক',
-                subtitle: 'Driver, nominee, license ও rating management',
+                subtitle:
+                    'Driver, বাধ্যতামূলক Nominee, NID, licence ও rating management',
                 action: FilledButton.icon(
                   onPressed: _addDriver,
                   icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -277,12 +180,63 @@ class _DriversScreenState extends State<DriversScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              TextField(
-                onChanged: (value) =>
-                    setState(() => _query = value.toLowerCase()),
-                decoration: const InputDecoration(
-                  hintText: 'নাম, ফোন বা লাইসেন্স দিয়ে খুঁজুন',
-                  prefixIcon: Icon(Icons.search_rounded),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final search = TextField(
+                        onChanged: (value) => setState(
+                          () => _query = value.trim().toLowerCase(),
+                        ),
+                        decoration: const InputDecoration(
+                          hintText:
+                              'নাম, NID, ফোন, licence বা Nominee দিয়ে খুঁজুন',
+                          prefixIcon: Icon(Icons.search_rounded),
+                        ),
+                      );
+                      final chips = Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: [
+                          ...['ALL', 'AVAILABLE', 'BUSY'].map(
+                            (value) => ChoiceChip(
+                              label: Text(value),
+                              selected: _availability == value,
+                              onSelected: (_) =>
+                                  setState(() => _availability = value),
+                            ),
+                          ),
+                          ...['ALL', 'VERIFIED', 'PENDING'].map(
+                            (value) => ChoiceChip(
+                              avatar: const Icon(Icons.verified_outlined, size: 16),
+                              label: Text(value),
+                              selected: _verification == value,
+                              onSelected: (_) =>
+                                  setState(() => _verification = value),
+                            ),
+                          ),
+                        ],
+                      );
+                      if (constraints.maxWidth < 720) {
+                        return Column(
+                          children: [
+                            search,
+                            const SizedBox(height: 10),
+                            chips,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: search),
+                          const SizedBox(width: 12),
+                          chips,
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -294,23 +248,20 @@ class _DriversScreenState extends State<DriversScreen> {
                         ConnectionState.waiting) {
                       return const ShimmerBox(height: 400);
                     }
-                    final raw = snapshot.data;
-                    final source = raw is List ? raw : const [];
-                    final items = source.where((entry) {
-                      final value = entry as Map;
-                      final text = [
-                        value['nameBn'],
-                        value['nameEn'],
-                        value['phone'],
-                        value['licenseNo'],
-                      ].join(' ').toLowerCase();
-                      return text.contains(_query);
-                    }).toList();
+                    final source = snapshot.data is List
+                        ? snapshot.data as List
+                        : const [];
+                    final items = source
+                        .whereType<Map>()
+                        .map(Map<String, dynamic>.from)
+                        .where(_matches)
+                        .toList();
                     if (items.isEmpty) {
                       return const EmptyState(
                         icon: Icons.badge_outlined,
                         title: 'কোনো চালক পাওয়া যায়নি',
-                        message: 'চালক যোগ করলে এখানে দেখা যাবে।',
+                        message:
+                            'নতুন চালক যোগ করুন অথবা search/filter পরিবর্তন করুন।',
                       );
                     }
                     return RefreshIndicator(
@@ -323,13 +274,12 @@ class _DriversScreenState extends State<DriversScreen> {
                         separatorBuilder: (_, __) =>
                             const SizedBox(height: 10),
                         itemBuilder: (_, index) {
-                          final driver = Map<String, dynamic>.from(
-                            items[index] as Map,
-                          );
+                          final driver = items[index];
                           return _DriverCard(
                             item: driver,
+                            onEdit: () => _editDriver(driver),
                             onRate: () => _rateDriver(driver),
-                            onLicense: () => _uploadLicense(driver),
+                            onLicense: () => _replaceLicense(driver),
                           );
                         },
                       ),
@@ -348,21 +298,23 @@ class _DriversScreenState extends State<DriversScreen> {
 class _DriverCard extends StatelessWidget {
   const _DriverCard({
     required this.item,
+    required this.onEdit,
     required this.onRate,
     required this.onLicense,
   });
 
   final Map<String, dynamic> item;
+  final VoidCallback onEdit;
   final VoidCallback onRate;
   final VoidCallback onLicense;
 
   @override
   Widget build(BuildContext context) {
     final available = item['isAvailable'] == true;
+    final verified = item['isVerified'] == true;
     final rating = (item['rating'] as num?)?.toDouble() ?? 0;
     final nominee = item['nominee'] is Map ? item['nominee'] as Map : null;
     final imageUrl = AppConfig.assetUrl(item['photoUrl'] as String?);
-
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(17),
@@ -389,15 +341,13 @@ class _DriverCard extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  Text((item['phone'] ?? '').toString()),
+                  Text(
+                    '${item['phone'] ?? ''} • NID ${item['nidNumber'] ?? ''}',
+                  ),
                   if (nominee != null)
                     Text(
-                      'Nominee: ' +
-                          (nominee['nameBn'] ?? nominee['nameEn'] ?? '')
-                              .toString() +
-                          ' (' +
-                          (nominee['relation'] ?? '').toString() +
-                          ')',
+                      'Nominee: ${nominee['nameBn'] ?? nominee['nameEn'] ?? ''} '
+                      '(${nominee['relation'] ?? ''}) • ${nominee['phone'] ?? ''}',
                     ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -411,7 +361,11 @@ class _DriverCard extends StatelessWidget {
                             : const Color(0xFFD9862E),
                       ),
                       StatusPill(
-                        '★ ' + rating.toStringAsFixed(1),
+                        verified ? 'Verified' : 'Pending verification',
+                        color: verified ? AppColors.blue : AppColors.amber,
+                      ),
+                      StatusPill(
+                        '★ ${rating.toStringAsFixed(1)}',
                         color: AppColors.blue,
                       ),
                     ],
@@ -419,15 +373,35 @@ class _DriverCard extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'লাইসেন্স upload',
-              onPressed: onLicense,
-              icon: const Icon(Icons.upload_file_rounded),
-            ),
-            IconButton(
-              tooltip: 'Review',
-              onPressed: onRate,
-              icon: const Icon(Icons.rate_review_rounded),
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') onEdit();
+                if (value == 'license') onLicense();
+                if (value == 'rating') onRate();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: ListTile(
+                    leading: Icon(Icons.edit_rounded),
+                    title: Text('Driver ও Nominee edit'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'license',
+                  child: ListTile(
+                    leading: Icon(Icons.upload_file_rounded),
+                    title: Text('Licence update'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'rating',
+                  child: ListTile(
+                    leading: Icon(Icons.rate_review_rounded),
+                    title: Text('Review / rating'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

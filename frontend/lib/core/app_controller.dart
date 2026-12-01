@@ -224,6 +224,29 @@ class AppController extends ChangeNotifier {
     );
   }
 
+  Future<dynamic> submitMultipartFiles({
+    required String method,
+    required String path,
+    required Map<String, String> filePaths,
+    required Map<String, String> fileNames,
+    required Map<String, dynamic> fields,
+  }) async {
+    if (!isOnline) {
+      throw const ApiException(
+        'ছবিসহ তথ্য submit করতে internet connection প্রয়োজন।',
+      );
+    }
+    final requestId = DateTime.now().microsecondsSinceEpoch.toString();
+    return services.api.uploadMultiple(
+      path,
+      method: method,
+      filePaths: filePaths,
+      fileNames: fileNames,
+      fields: fields,
+      headers: {'Idempotency-Key': requestId},
+    );
+  }
+
   void navigate(int index) {
     navigationIndex = index;
     notifyListeners();

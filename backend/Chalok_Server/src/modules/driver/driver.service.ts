@@ -1,6 +1,7 @@
 import { prisma } from "../../lib/prisma";
 import { ConflictError, NotFoundError } from "../../utils/errors";
-import { IAddDriver } from "./driver.interface";
+import { AttachmentStatus } from "../../../generated/prisma/enums";
+import { IAddDriver, IDriverAttachmentInput } from "./driver.interface";
 
 export interface IUpdateDriver extends Partial<Omit<IAddDriver, "enterById">> {
   updatedById: string; // Required by Prisma schema
@@ -24,7 +25,10 @@ const validateGarage = async (garageId: string) => {
   return garage;
 };
 
-const addDriver = async (payload: IAddDriver) => {
+const addDriver = async (
+  payload: IAddDriver,
+  attachments: IDriverAttachmentInput[],
+) => {
   const { nominee, enterById, ...driverData } = payload;
 
   // Validate Garage
@@ -41,20 +45,49 @@ const addDriver = async (payload: IAddDriver) => {
     }
   }
 
-  return await prisma.driver.create({
-    data: {
-      ...driverData,
-      enterById,
-      updatedById: enterById, // On creation, updatedById matches enterById
-      ...(nominee && {
-        nominee: {
-          create: nominee,
-        },
-      }),
-    },
-    include: {
-      nominee: true,
-    },
+  const existingNominee = await prisma.driverNominee.findUnique({
+    where: { nidNumber: nominee.nidNumber },
+    select: { id: true },
+  });
+  if (existingNominee) {
+    throw new ConflictError("A Nominee with this NID number already exists.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const driver = await tx.driver.create({
+      data: {
+        ...driverData,
+        enterById,
+        updatedById: enterById,
+        nominee: { create: nominee },
+      },
+      include: { nominee: true },
+    });
+
+    if (!driver.nominee) {
+      throw new Error("Nominee creation failed.");
+    }
+
+    if (attachments.length) {
+      await tx.attachment.createMany({
+        data: attachments.map((attachment) => ({
+          entityType: attachment.target,
+          entityId:
+            attachment.target === "DRIVER" ? driver.id : driver.nominee!.id,
+          kind: attachment.kind,
+          fileKey: attachment.fileKey,
+          fileUrl: attachment.fileUrl,
+          fileName: attachment.fileName,
+          mimeType: attachment.mimeType,
+          sizeBytes: attachment.sizeBytes,
+          uploadedById: attachment.uploadedById,
+          status: AttachmentStatus.UPLOADED,
+          isPublic: false,
+        })),
+      });
+    }
+
+    return driver;
   });
 };
 
@@ -199,6 +232,21 @@ const updateDriver = async (id: string, payload: IUpdateDriver) => {
     if (duplicateNid) {
       throw new ConflictError(
         "Another driver is already registered with this NID.",
+      );
+    }
+  }
+
+  if (nominee?.nidNumber) {
+    const duplicateNomineeNid = await prisma.driverNominee.findFirst({
+      where: {
+        nidNumber: nominee.nidNumber,
+        driverId: { not: id },
+      },
+      select: { id: true },
+    });
+    if (duplicateNomineeNid) {
+      throw new ConflictError(
+        "Another Nominee is already registered with this NID.",
       );
     }
   }
