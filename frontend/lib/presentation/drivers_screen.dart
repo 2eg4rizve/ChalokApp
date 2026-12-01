@@ -19,6 +19,7 @@ class _DriversScreenState extends State<DriversScreen> {
   String _query = '';
   String _availability = 'ALL';
   String _verification = 'ALL';
+  String _activity = 'ALL';
   String? _loadedScope;
 
   @override
@@ -157,6 +158,8 @@ class _DriversScreenState extends State<DriversScreen> {
     if (_verification == 'PENDING' && driver['isVerified'] == true) {
       return false;
     }
+    if (_activity == 'ACTIVE' && driver['isActive'] != true) return false;
+    if (_activity == 'INACTIVE' && driver['isActive'] == true) return false;
     return true;
   }
 
@@ -215,6 +218,15 @@ class _DriversScreenState extends State<DriversScreen> {
                               selected: _verification == value,
                               onSelected: (_) =>
                                   setState(() => _verification = value),
+                            ),
+                          ),
+                          ...['ALL', 'ACTIVE', 'INACTIVE'].map(
+                            (value) => ChoiceChip(
+                              avatar: const Icon(Icons.toggle_on_outlined, size: 16),
+                              label: Text(value),
+                              selected: _activity == value,
+                              onSelected: (_) =>
+                                  setState(() => _activity = value),
                             ),
                           ),
                         ],
@@ -312,6 +324,7 @@ class _DriverCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final available = item['isAvailable'] == true;
     final verified = item['isVerified'] == true;
+    final active = item['isActive'] == true;
     final rating = (item['rating'] as num?)?.toDouble() ?? 0;
     final nominee = item['nominee'] is Map ? item['nominee'] as Map : null;
     final imageUrl = AppConfig.assetUrl(item['photoUrl'] as String?);
@@ -363,6 +376,10 @@ class _DriverCard extends StatelessWidget {
                       StatusPill(
                         verified ? 'Verified' : 'Pending verification',
                         color: verified ? AppColors.blue : AppColors.amber,
+                      ),
+                      StatusPill(
+                        active ? 'Active' : 'Inactive',
+                        color: active ? AppColors.emerald : AppColors.danger,
                       ),
                       StatusPill(
                         '★ ${rating.toStringAsFixed(1)}',

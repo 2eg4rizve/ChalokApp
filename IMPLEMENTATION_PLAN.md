@@ -40,14 +40,14 @@ Last updated: 2026-12-01
 
 ### 2. Mandatory Driver and Nominee workflow
 
-- [~] Make all required Driver fields mandatory in backend and frontend.
-- [~] Require Driver Bangla/English name, phone, NID, address, licence data, photo, NID front/back, and licence front/back.
-- [~] Require exactly one Nominee per Driver.
-- [~] Require Nominee Bangla/English name, relationship, phone, NID, address, photo, and NID front/back.
-- [~] Create Driver, Nominee, and their attachment records atomically or roll back incomplete submissions.
-- [~] Add full create/edit forms with field-level validation and clear Bangla/English errors.
-- [~] Add Driver availability, verification, active status, rating, search, and filters.
-- [~] Verify duplicate NID handling and garage ownership rules.
+- [x] Make all required Driver fields mandatory in backend and frontend.
+- [x] Require Driver Bangla/English name, phone, NID, address, licence data, photo, NID front/back, and licence front/back.
+- [x] Require exactly one Nominee per Driver.
+- [x] Require Nominee Bangla/English name, relationship, phone, NID, address, photo, and NID front/back.
+- [x] Create Driver, Nominee, and their attachment records atomically or roll back incomplete submissions.
+- [x] Add full create/edit forms with field-level validation and clear Bangla/English errors.
+- [x] Add Driver availability, verification, active status, rating, search, and filters.
+- [x] Verify duplicate NID handling and garage ownership rules.
 
 ### 3. Garage request, approval, and control workflow
 
@@ -150,5 +150,5 @@ Last updated: 2026-12-01
 
 ## Current focus
 
-Module 2 — Mandatory Driver and Nominee workflow.
+Module 3 — Garage request, approval, and control workflow.
 
